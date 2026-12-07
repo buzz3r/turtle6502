@@ -1,0 +1,110 @@
+import type { AsmResult } from '../asm/assembler'
+import { Cpu, IllegalOpcodeError, type Bus } from '../emu/cpu'
+import { IO_BASE, TurtleChip } from './turtle'
+
+/** Address of a BRK the program returns to when its final RTS runs. */
+export const RETURN_TRAP = 0xfff0
+
+export type HaltReason = 'brk' | 'rts' | 'illegal'
+
+export interface Halt {
+  reason: HaltReason
+  message: string
+}
+
+/**
+ * The whole computer: 64 KB of RAM, a 6502 and the Turtle Chip at $D000.
+ * A BRK instruction (or an RTS from the top level) stops the machine.
+ */
+export class Machine implements Bus {
+  readonly ram = new Uint8Array(0x10000)
+  readonly turtle = new TurtleChip()
+  readonly cpu = new Cpu(this)
+  halted: Halt | null = null
+  instructions = 0
+  /** Set to 1 when a zero page byte is written; the UI clears it. */
+  readonly zpDirty = new Uint8Array(256)
+  private program: AsmResult | null = null
+
+  load(program: AsmResult) {
+    this.program = program
+    this.reset()
+  }
+
+  reset() {
+    this.ram.fill(0)
+    this.turtle.reset()
+    this.zpDirty.fill(0)
+    this.halted = null
+    this.instructions = 0
+    const entry = this.program?.entry ?? 0x0600
+    for (const seg of this.program?.segments ?? []) this.ram.set(seg.bytes, seg.start)
+    this.ram[0xfffc] = entry & 0xff
+    this.ram[0xfffd] = entry >> 8
+    this.ram[RETURN_TRAP] = 0x00 // BRK
+    this.cpu.reset()
+    this.cpu.sp = 0xff
+    // Push a return address so a final RTS lands on the BRK trap.
+    const ret = RETURN_TRAP - 1
+    this.ram[0x1ff] = ret >> 8
+    this.ram[0x1fe] = ret & 0xff
+    this.cpu.sp = 0xfd
+  }
+
+  read(addr: number): number {
+    if ((addr & 0xff00) === IO_BASE) return this.turtle.read(addr & 0xff)
+    return this.ram[addr]
+  }
+
+  /** Read without side effects, for displays. */
+  peek(addr: number): number {
+    if ((addr & 0xff00) === IO_BASE) return this.turtle.peek(addr & 0xff)
+    return this.ram[addr]
+  }
+
+  write(addr: number, value: number) {
+    if ((addr & 0xff00) === IO_BASE) {
+      this.turtle.write(addr & 0xff, value)
+      return
+    }
+    this.ram[addr] = value
+    if (addr < 0x100) this.zpDirty[addr] = 1
+  }
+
+  /** Execute one instruction. Returns false if the machine is (now) halted. */
+  step(): boolean {
+    if (this.halted) return false
+    const pc = this.cpu.pc
+    if (this.ram[pc] === 0x00) {
+      this.halted =
+        pc === RETURN_TRAP
+          ? { reason: 'rts', message: 'Program finished (RTS).' }
+          : { reason: 'brk', message: `Program finished (BRK at $${pc.toString(16).toUpperCase().padStart(4, '0')}).` }
+      return false
+    }
+    try {
+      const cycles = this.cpu.step()
+      this.turtle.tick(cycles)
+      this.instructions++
+      return true
+    } catch (e) {
+      if (e instanceof IllegalOpcodeError) {
+        this.halted = { reason: 'illegal', message: `${e.message}. Did the program run into data?` }
+        return false
+      }
+      throw e
+    }
+  }
+
+  /** Run until halted or until at least `cycles` more cycles have been used. */
+  runCycles(cycles: number): boolean {
+    const end = this.cpu.cycles + cycles
+    while (this.cpu.cycles < end) if (!this.step()) return false
+    return true
+  }
+
+  /** The source line of the instruction at the current PC, if known. */
+  get currentLine(): number | undefined {
+    return this.program?.addrToLine.get(this.cpu.pc)
+  }
+}

@@ -1,0 +1,83 @@
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import type { AsmError } from '../asm/assembler'
+import { highlightLine } from './highlight'
+
+const LINE_H = 20
+const PAD = 10
+
+interface Props {
+  value: string
+  onChange: (value: string) => void
+  /** 1-based line of the instruction about to run. */
+  currentLine?: number
+  errors: AsmError[]
+}
+
+export function Editor({ value, onChange, currentLine, errors }: Props) {
+  const textarea = useRef<HTMLTextAreaElement>(null)
+  const [scroll, setScroll] = useState({ top: 0, left: 0 })
+  const lines = value.split('\n')
+  const errorByLine = new Map(errors.map((e) => [e.line, e.message]))
+
+  // Keep the current line visible while stepping.
+  useEffect(() => {
+    const ta = textarea.current
+    if (!ta || !currentLine) return
+    const y = PAD + (currentLine - 1) * LINE_H
+    if (y < ta.scrollTop || y + LINE_H > ta.scrollTop + ta.clientHeight) {
+      ta.scrollTop = Math.max(0, y - ta.clientHeight / 2)
+    }
+  }, [currentLine])
+
+  const onKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
+    if (e.key !== 'Tab') return
+    e.preventDefault()
+    const ta = e.currentTarget
+    ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end')
+    onChange(ta.value)
+  }
+
+  const shift = { transform: `translate(${-scroll.left}px, ${-scroll.top}px)` }
+
+  return (
+    <div className="editor">
+      <div className="gutter">
+        <div style={{ transform: `translateY(${-scroll.top}px)` }}>
+          {lines.map((_, i) => (
+            <div
+              key={i}
+              className={`gutter-line${errorByLine.has(i + 1) ? ' has-error' : ''}${currentLine === i + 1 ? ' is-current' : ''}`}
+              title={errorByLine.get(i + 1)}
+            >
+              {currentLine === i + 1 ? '▶' : i + 1}
+            </div>
+          ))}
+        </div>
+      </div>
+      <div className="code">
+        <div className="code-layer" style={shift} aria-hidden>
+          {errors.map((e) => (
+            <div key={`e${e.line}`} className="line-mark error" style={{ top: PAD + (e.line - 1) * LINE_H }} />
+          ))}
+          {currentLine && <div className="line-mark current" style={{ top: PAD + (currentLine - 1) * LINE_H }} />}
+          <pre className="code-text">
+            {lines.map((l, i) => (
+              <div key={i}>{l ? highlightLine(l) : ' '}</div>
+            ))}
+          </pre>
+        </div>
+        <textarea
+          ref={textarea}
+          value={value}
+          onChange={(e) => onChange(e.target.value)}
+          onKeyDown={onKeyDown}
+          onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft })}
+          spellCheck={false}
+          autoCapitalize="off"
+          autoComplete="off"
+          wrap="off"
+        />
+      </div>
+    </div>
+  )
+}
