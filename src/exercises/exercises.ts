@@ -24,7 +24,11 @@ export interface Exercise {
   rules?: Rule[]
   /** Index into the speed list to preselect. */
   defaultSpeed?: number
+  /** Where to read more, e.g. a book chapter. */
+  reading?: string
 }
+
+const CH4 = 'Machine Language for Commodore Machines, chapter 4'
 
 const atMostLoads = (n: number): Rule => ({
   description: `Uses at most ${n} load instruction${n === 1 ? '' : 's'} (LDA, LDX, LDY).`,
@@ -32,6 +36,18 @@ const atMostLoads = (n: number): Rule => ({
     const loads = program.instructions.filter((i) => /^LD[AXY]$/.test(i.mnemonic)).length
     return loads <= n ? null : `Uses ${loads} load instructions, but only ${n} allowed.`
   },
+})
+
+const uses = (mnemonic: string): Rule => ({
+  description: `Uses ${mnemonic}.`,
+  check: ({ program }) =>
+    program.instructions.some((i) => i.mnemonic === mnemonic) ? null : `Doesn't use ${mnemonic} yet.`,
+})
+
+const avoids = (mnemonic: string): Rule => ({
+  description: `Doesn't use ${mnemonic}.`,
+  check: ({ program }) =>
+    program.instructions.some((i) => i.mnemonic === mnemonic) ? `Uses ${mnemonic}, which isn't allowed here.` : null,
 })
 
 export const EXERCISES: Exercise[] = [
@@ -359,6 +375,564 @@ done:
 lengths: .byte 60, 42, 42, 60, 60, 0
 turns:   .byte 32, 64, 32, 64, 0
 `,
+  },
+  {
+    id: 'sos',
+    lesson: 'Numbers · Signed bytes',
+    title: 'Morse code',
+    description: `A byte is just 8 bits. Whether $F8 means 248 or −8 is up to you. In two's complement, bit 7 is the sign: $00–$7F are 0 to 127, and $80–$FF stand for −128 to −1.
+
+The table spells SOS in Morse code. Positive values are marks to draw, negative values are gaps, and 0 ends the message. ca65 won't put a negative number in a byte by itself. \`<-8\` asks for the low byte of −8, which is its two's complement form, $F8.
+
+A load copies bit 7 of the value into the N flag, so \`BMI\` (branch if minus) jumps for negative values. To turn −8 into 8, negate it: flip all bits with \`EOR #$FF\`, then add 1. For a gap, raise the pen by storing 0 in \`PEN\`.`,
+    starter: `    lda #64
+    sta X_LO
+    lda #100
+    sta Y_POS
+    lda #64
+    sta HEADING     ; face right
+    ldx #0
+    ldy #0          ; Y stays 0, handy for "pen up"
+next:
+    lda signals,x
+    beq done        ; 0 = end of message
+    ; negative? jump to a gap
+    ; positive: pen down and draw
+
+    inx
+    jmp next
+done:
+    brk
+
+signals:
+    .byte 6, <-8, 6, <-8, 6, <-24       ; S
+    .byte 20, <-8, 20, <-8, 20, <-24    ; O
+    .byte 6, <-8, 6, <-8, 6, 0          ; S
+`,
+    solution: `    lda #64
+    sta X_LO
+    lda #100
+    sta Y_POS
+    lda #64
+    sta HEADING
+    ldx #0
+    ldy #0
+next:
+    lda signals,x
+    beq done
+    bmi gap         ; bit 7 set: negative
+    sta PEN         ; any non-zero value puts the pen down
+    sta FORWARD
+    inx
+    jmp next
+gap:
+    sty PEN         ; pen up
+    eor #$ff        ; negate: flip all bits ...
+    clc
+    adc #1          ; ... and add 1
+    sta FORWARD
+    inx
+    jmp next
+done:
+    brk
+
+signals:
+    .byte 6, <-8, 6, <-8, 6, <-24
+    .byte 20, <-8, 20, <-8, 20, <-24
+    .byte 6, <-8, 6, <-8, 6, 0
+`,
+    reading: `${CH4}, "Numbers: Signed and Unsigned" (p. 58), and chapter 3, "Signed Numbers" (p. 43)`,
+  },
+  {
+    id: 'fence',
+    lesson: 'Numbers · Multi-byte numbers',
+    title: 'A fence across the screen',
+    description: `The screen is 320 pixels wide, so the position of a fence post needs two bytes. Add multi-byte numbers the way you add on paper: start with the low byte and let the carry flag take whatever doesn't fit over to the high byte.
+
+\`CLC\` before the first \`ADC\`. On the high byte, \`ADC #0\` adds just the carry.
+
+To compare two-byte numbers, subtract them with \`SEC\` and \`SBC\`, low byte first, and ignore the result. Only the carry matters: it ends up clear if the first number was smaller.
+
+Draw a post every 36 pixels while the position is below 320.`,
+    starter: `posx = $10          ; 16-bit position: posx (low), posx+1 (high)
+
+    lda #1
+    sta PEN
+    lda #16         ; posx = 16
+    sta posx
+    lda #0
+    sta posx+1
+post:
+    lda posx        ; jump to (posx, 160)
+    sta X_LO
+    lda posx+1
+    sta X_HI
+    lda #160
+    sta Y_POS
+    lda #50
+    sta FORWARD     ; draw one post
+
+    ; posx = posx + 36, both bytes
+
+    ; repeat while posx < 320
+
+    brk
+`,
+    solution: `posx = $10
+
+    lda #1
+    sta PEN
+    lda #16
+    sta posx
+    lda #0
+    sta posx+1
+post:
+    lda posx
+    sta X_LO
+    lda posx+1
+    sta X_HI
+    lda #160
+    sta Y_POS
+    lda #50
+    sta FORWARD
+
+    clc             ; posx = posx + 36
+    lda posx
+    adc #36
+    sta posx
+    lda posx+1
+    adc #0          ; add the carry from the low byte
+    sta posx+1
+
+    sec             ; posx - 320: only the carry matters
+    lda posx
+    sbc #<320
+    lda posx+1
+    sbc #>320
+    bcc post        ; carry clear: posx < 320
+    brk
+`,
+    reading: `${CH4}, "Big Numbers", "Addition" and "Comparing Numbers" (pp. 58–61)`,
+  },
+  {
+    id: 'shrink',
+    lesson: 'Arithmetic · Subtraction with SBC',
+    title: 'Spiral inwards',
+    description: `\`SBC\` subtracts a value from A, and also subtracts 1 if the carry is clear. The carry works as an inverted "borrow", so set it with \`SEC\` before you subtract.
+
+Afterwards, the carry tells you whether the result fit. It's still set if no borrow was needed. It's clear if the result went below zero and wrapped around.
+
+Draw an inward spiral: sides of 155, 145, 135 … 5 pixels with a right turn after each. Stop as soon as subtracting 10 needs a borrow. You won't need \`CMP\`.`,
+    starter: `    lda #80
+    sta X_LO
+    lda #185
+    sta Y_POS
+    lda #1
+    sta PEN
+    lda #155        ; first side length
+loop:
+    sta FORWARD
+
+    ; turn right without losing A
+    ; subtract 10 from A
+    ; repeat while that didn't borrow
+
+    brk
+`,
+    solution: `    lda #80
+    sta X_LO
+    lda #185
+    sta Y_POS
+    lda #1
+    sta PEN
+    lda #155
+loop:
+    sta FORWARD
+    ldx #64
+    stx TURN
+    sec             ; no borrow yet
+    sbc #10
+    bcs loop        ; carry still set: no borrow, result >= 0
+    brk
+`,
+    rules: [uses('SEC'), avoids('CMP')],
+    reading: `${CH4}, "Subtraction" (pp. 60–61)`,
+  },
+  {
+    id: 'doubling',
+    lesson: 'Arithmetic · Shift left with ASL',
+    title: 'Doubling spiral',
+    description: `In decimal, appending a 0 multiplies a number by ten. In binary, it doubles the number. \`ASL A\` (arithmetic shift left) moves all bits of A one place to the left. A 0 comes in at the bottom, and the top bit falls out into the carry.
+
+Draw a spiral whose sides double: 2, 4, 8 … 128 pixels, turning right after each. Stop when the 1 bit falls out of A into the carry, without using \`CMP\`.`,
+    starter: `    lda #60
+    sta Y_POS
+    lda #1
+    sta PEN
+    lda #2          ; first side length
+loop:
+    sta FORWARD
+
+    ; turn right without losing A
+    ; double A
+    ; repeat until a bit falls into the carry
+
+    brk
+`,
+    solution: `    lda #60
+    sta Y_POS
+    lda #1
+    sta PEN
+    lda #2
+loop:
+    sta FORWARD
+    ldx #64
+    stx TURN
+    asl a           ; double; bit 7 goes to the carry
+    bcc loop
+    brk
+`,
+    rules: [uses('ASL'), avoids('CMP')],
+    reading: `${CH4}, "Left Shift: Multiplication by Two" (pp. 61–62)`,
+  },
+  {
+    id: 'barcode',
+    lesson: 'Arithmetic · Rotate with ROL',
+    title: 'A 16-bit barcode',
+    description: `\`ROL\` (rotate left) works like \`ASL\`, except that the old carry comes in at the bottom instead of a 0. That's how you shift a number that spans several bytes: \`ASL\` the low byte, then \`ROL\` the high byte. The carry moves the bit that falls out of the low byte into the high byte.
+
+Shifts and rotates also work directly on memory: \`ASL code\` shifts the byte at \`code\` and leaves A alone.
+
+Draw the 16-bit number $C35A as a barcode, highest bit first: a 1 is a tall bar (40 pixels), a 0 a short one (16). Each shift of the whole number pushes its next bit into the carry.`,
+    starter: `code = $10          ; 16-bit number: code (low), code+1 (high)
+barx = $12
+
+    lda #$5a        ; code = $C35A
+    sta code
+    lda #$c3
+    sta code+1
+    lda #1
+    sta PEN
+    lda #96
+    sta barx
+    ldx #16         ; 16 bits
+bar:
+    lda barx        ; go to the bottom of the next bar
+    sta X_LO
+    clc
+    adc #8
+    sta barx
+    lda #140
+    sta Y_POS
+
+    ; shift code left, so its top bit lands in the carry
+    ; carry set: draw 40 pixels, clear: draw 16
+
+    dex
+    bne bar
+    brk
+`,
+    solution: `code = $10
+barx = $12
+
+    lda #$5a
+    sta code
+    lda #$c3
+    sta code+1
+    lda #1
+    sta PEN
+    lda #96
+    sta barx
+    ldx #16
+bar:
+    lda barx
+    sta X_LO
+    clc
+    adc #8
+    sta barx
+    lda #140
+    sta Y_POS
+
+    asl code        ; low byte: bit 7 goes to the carry
+    rol code+1      ; high byte: carry in, bit 7 out to the carry
+    lda #16         ; LDA doesn't change the carry
+    bcc short
+    lda #40
+short:
+    sta FORWARD
+
+    dex
+    bne bar
+    brk
+`,
+    rules: [uses('ROL')],
+    reading: `${CH4}, "Left Shift" and "Comments on Shift and Rotate" (pp. 61–65)`,
+  },
+  {
+    id: 'odd-even',
+    lesson: 'Arithmetic · Shift right with LSR',
+    title: 'Odd or even',
+    description: `\`LSR A\` (logical shift right) moves all bits of A one place to the right, which halves the number and drops the remainder. A 0 comes in at the top, and the lowest bit falls into the carry.
+
+The lowest bit is the remainder after halving, and it's 1 exactly when a number is odd. So \`LSR\` followed by \`BCS\` or \`BCC\` is a quick odd/even test.
+
+Draw the sides from the table, turning 32 units after each. Odd lengths are red (2), even ones green (5).`,
+    starter: `RED   = 2
+GREEN = 5
+
+    lda #100
+    sta X_LO
+    lda #130
+    sta Y_POS
+    lda #1
+    sta PEN
+    ldx #0
+next:
+    lda sides,x
+    beq done
+    ; set COLOR: red if the length is odd, green if it's even
+
+    lda sides,x
+    sta FORWARD
+    lda #32
+    sta TURN
+    inx
+    jmp next
+done:
+    brk
+
+sides: .byte 30, 45, 60, 25, 50, 35, 40, 55, 0
+`,
+    solution: `RED   = 2
+GREEN = 5
+
+    lda #100
+    sta X_LO
+    lda #130
+    sta Y_POS
+    lda #1
+    sta PEN
+    ldx #0
+next:
+    lda sides,x
+    beq done
+    lsr a           ; bit 0 goes to the carry
+    lda #GREEN
+    bcc even
+    lda #RED
+even:
+    sta COLOR
+    lda sides,x
+    sta FORWARD
+    lda #32
+    sta TURN
+    inx
+    jmp next
+done:
+    brk
+
+sides: .byte 30, 45, 60, 25, 50, 35, 40, 55, 0
+`,
+    matchColor: true,
+    rules: [uses('LSR')],
+    reading: `${CH4}, "Right Shift and Rotate: Dividing by Two" (pp. 63–64)`,
+  },
+  {
+    id: 'times-ten',
+    lesson: 'Arithmetic · Multiplication',
+    title: 'Times ten',
+    description: `There's no multiply instruction, but shifts and additions get you there. Ten is 2 × (4 + 1). So double the number twice (×4), add the original (×5), and double once more (×10). Store a copy of the original before you start shifting.
+
+That's how a program turns typed digits into a number: for 2, 1, 7 it computes (2 × 10 + 1) × 10 + 7 = 217.
+
+Draw the digits from the table as a bar chart, each bar ten times its digit tall. The table ends with $FF, because 0 is a valid digit.`,
+    starter: `digit = $10
+barx  = $11
+
+    lda #1
+    sta PEN
+    lda #40
+    sta barx
+    ldx #0
+next:
+    lda barx        ; go to the bottom of the next bar
+    sta X_LO
+    clc
+    adc #40
+    sta barx
+    lda #180
+    sta Y_POS
+
+    lda digits,x
+    cmp #$ff        ; end of the table?
+    beq done
+    ; multiply A by ten
+
+    sta FORWARD
+    inx
+    jmp next
+done:
+    brk
+
+digits: .byte 4, 9, 6, 0, 8, 5, 2, $ff
+`,
+    solution: `digit = $10
+barx  = $11
+
+    lda #1
+    sta PEN
+    lda #40
+    sta barx
+    ldx #0
+next:
+    lda barx
+    sta X_LO
+    clc
+    adc #40
+    sta barx
+    lda #180
+    sta Y_POS
+
+    lda digits,x
+    cmp #$ff
+    beq done
+    sta digit       ; keep the original
+    asl a           ; x2
+    asl a           ; x4
+    clc
+    adc digit       ; x5
+    asl a           ; x10
+    sta FORWARD
+    inx
+    jmp next
+done:
+    brk
+
+digits: .byte 4, 9, 6, 0, 8, 5, 2, $ff
+`,
+    rules: [uses('ASL')],
+    reading: `${CH4}, "Multiplication" (pp. 62–63)`,
+  },
+  {
+    id: 'squares',
+    lesson: 'Subroutines · JSR and RTS',
+    title: 'Nested squares',
+    description: `\`JSR square\` (jump to subroutine) pushes the return address onto the stack and jumps to \`square\`. \`RTS\` (return from subroutine) pulls that address off again and continues right after the \`JSR\`. So you can call a subroutine from anywhere, as often as you like.
+
+Write a subroutine \`square\` that draws a square with side length A. Then call it three times to draw nested squares of 30, 60 and 90 pixels.
+
+The whole program may be at most 40 bytes, so writing the squares out three times won't fit.`,
+    starter: `main:
+    lda #1
+    sta PEN
+    ; call square with A = 30, 60 and 90
+
+    brk
+
+; Draws a square. A = side length.
+square:
+    ; your code here
+    rts
+`,
+    solution: `main:
+    lda #1
+    sta PEN
+    lda #30
+    jsr square
+    lda #60
+    jsr square
+    lda #90
+    jsr square
+    brk
+
+; Draws a square. A = side length.
+square:
+    ldx #4
+    ldy #64
+@loop:
+    sta FORWARD
+    sty TURN
+    dex
+    bne @loop
+    rts
+`,
+    maxBytes: 40,
+    reading: `${CH4}, "Subroutines" (pp. 65–68)`,
+  },
+  {
+    id: 'fan',
+    lesson: 'Subroutines · Calls within calls',
+    title: 'A fan of squares',
+    description: `Subroutines can call other subroutines. Each \`JSR\` pushes one more return address, and each \`RTS\` pulls the most recent one, so the stack always knows the way back.
+
+Write \`fan\`: it draws 8 squares by calling the finished \`square\` subroutine, turning 24 units after each square.
+
+Read the comment above \`square\` first: it changes X and Y. A counter in one of those registers would be destroyed by every call. Keep the counter in the zero page variable \`petals\` instead. \`DEC petals\` counts it down and sets the Z flag.`,
+    starter: `petals = $10        ; zero page variable
+
+main:
+    lda #1
+    sta PEN
+    lda #30
+    jsr fan
+    ldx #0
+    stx HEADING     ; face up again
+    lda #60
+    jsr fan
+    brk
+
+; Draws 8 squares, turning 24 after each. A = side length.
+fan:
+    ; your code here
+    rts
+
+; Draws a square. A = side length.
+; Keeps A, changes X and Y.
+square:
+    ldx #4
+    ldy #64
+@loop:
+    sta FORWARD
+    sty TURN
+    dex
+    bne @loop
+    rts
+`,
+    solution: `petals = $10
+
+main:
+    lda #1
+    sta PEN
+    lda #30
+    jsr fan
+    ldx #0
+    stx HEADING
+    lda #60
+    jsr fan
+    brk
+
+fan:
+    ldx #8
+    stx petals      ; square changes X and Y, so count in memory
+@loop:
+    jsr square      ; keeps A
+    ldx #24
+    stx TURN
+    dec petals
+    bne @loop
+    rts
+
+square:
+    ldx #4
+    ldy #64
+@loop:
+    sta FORWARD
+    sty TURN
+    dex
+    bne @loop
+    rts
+`,
+    reading: `${CH4}, "Subroutines" (pp. 65–68)`,
   },
   {
     id: 'polygons',

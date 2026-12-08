@@ -1,3 +1,4 @@
 node_modules
 dist
 .cc65-src
+docs/

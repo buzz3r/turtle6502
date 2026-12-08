@@ -31,8 +31,15 @@ describe('assemble', () => {
     expect(bytes('clc')).toEqual([0x18])
   })
 
+  it('rejects negative bytes like ca65, with a hint', () => {
+    for (const src of ['.byte -8', 'lda #-8', '.word -1']) {
+      expect(assemble(src).errors[0].message).toMatch(/out of range/)
+    }
+    expect(assemble('.byte -8').errors[0].message).toMatch('write <-8')
+  })
+
   it('parses number formats and operators', () => {
-    expect(bytes('.byte $ff, %101, 10, \'A\', -1')).toEqual([0xff, 5, 10, 65, 0xff])
+    expect(bytes('.byte $ff, %101, 10, \'A\', <-1')).toEqual([0xff, 5, 10, 65, 0xff])
     expect(bytes('.byte <$1234, >$1234, 2+3*4, (2+3)*4, 1<<4')).toEqual([0x34, 0x12, 14, 20, 16])
     expect(bytes('.word $1234, 300')).toEqual([0x34, 0x12, 0x2c, 0x01])
   })

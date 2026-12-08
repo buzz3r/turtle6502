@@ -198,6 +198,11 @@ main {
   border-radius: 99px;
   padding: 1px 10px;
 }
+.reading {
+  margin: 0 0 8px;
+  font-size: 12px;
+  color: var(--muted);
+}
 .solution summary {
   cursor: pointer;
   color: var(--muted);

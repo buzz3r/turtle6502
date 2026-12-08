@@ -177,10 +177,10 @@ export function assemble(source: string, options: AsmOptions = {}): AsmResult {
             }
             const v = mustEval(item.expr)
             if (s.width === 1) {
-              checkRange(v, -128, 255, 'Byte value')
+              checkRange(v, 0, 255, 'Byte value')
               emit(v)
             } else {
-              checkRange(v, -32768, 65535, 'Word value')
+              checkRange(v, 0, 65535, 'Word value')
               emit(v)
               emit(v >> 8)
             }
@@ -386,8 +386,8 @@ function chooseMode(mnemonic: string, op: Operand, value: number | undefined): M
 function encodeOperand(mode: Mode, v: number, addr: number): number[] {
   switch (mode) {
     case 'imm':
-      checkRange(v, -128, 255, 'Immediate value')
-      return [v & 0xff]
+      checkRange(v, 0, 255, 'Immediate value')
+      return [v]
     case 'zp':
     case 'zpx':
     case 'zpy':
@@ -416,7 +416,9 @@ function encodeOperand(mode: Mode, v: number, addr: number): number[] {
 function checkRange(v: number, min: number, max: number, what: string) {
   if (v < min || v > max) {
     const shown = v < 0 ? String(v) : `${v} (${hex(v, v > 0xff ? 4 : 2)})`
-    throw new LineError(`${what} ${shown} is out of range ${min}..${max}`)
+    // Like ca65, negative values must be converted explicitly.
+    const hint = v < 0 && v >= -128 && max === 255 ? `; write <${v} for its two's complement byte` : ''
+    throw new LineError(`${what} ${shown} is out of range ${min}..${max}${hint}`)
   }
 }
 

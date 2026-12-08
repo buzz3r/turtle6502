@@ -291,6 +291,7 @@ export default function App() {
             </h2>
             <Description text={ex.description} />
             <Constraints ex={ex} />
+            {ex.reading && <p className="reading">📖 Read more: {ex.reading}</p>}
             {ex.solution && (
               <details className="solution">
                 <summary>Show a solution</summary>
