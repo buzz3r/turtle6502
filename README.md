@@ -3,6 +3,8 @@
 A browser playground for learning 6502 assembly. Programs control a turtle
 through a memory-mapped "Turtle Chip", so every `STA` has a visible effect.
 
+Try it online: <https://buzz3r.github.io/turtle6502>
+
 ```sh
 npm install
 npm run dev      # http://localhost:5173
