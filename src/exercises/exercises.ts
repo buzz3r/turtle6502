@@ -13,6 +13,8 @@ export interface Exercise {
   /** Lesson reference, e.g. "1.3 Load and store". */
   lesson: string
   title: string
+  /** One sentence: what you learn here. Shown in the exercise list. */
+  learn: string
   /** Paragraphs separated by blank lines; `backticks` mark code. */
   description: string
   starter: string
@@ -55,6 +57,7 @@ export const EXERCISES: Exercise[] = [
     id: 'first-line',
     lesson: '1.3 Load and store',
     title: 'Your first line',
+    learn: 'Load a value with LDA and store it in a memory-mapped register with STA.',
     description: `The turtle sits in the middle of the screen, facing up. You control it by writing bytes to special addresses: the Turtle Chip's registers.
 
 \`LDA #1\` loads the value 1 into the accumulator. \`STA PEN\` stores it at the address named \`PEN\` ($D003), which puts the pen down.
@@ -80,6 +83,7 @@ Now make the turtle move forward 60 pixels by storing 60 in \`FORWARD\`.`,
     id: 'corner',
     lesson: '1.3 Load and store',
     title: 'Turn the corner',
+    learn: 'Combine a sequence of stores to move and turn the turtle.',
     description: `\`TURN\` turns the turtle to the right. A full circle is 256 units, so a right angle is 64.
 
 Draw the goal: forward 40, turn right by a right angle, forward 80.`,
@@ -105,6 +109,7 @@ Draw the goal: forward 40, turn right by a right angle, forward 80.`,
     id: 'green-square',
     lesson: '1.3 Load and store',
     title: 'A green square',
+    learn: 'Write a program step by step, and change the pen color.',
     description: `Store a number from 0 to 15 in \`COLOR\` to change the pen color. Green is 5.
 
 Draw a green square with sides of 50 pixels. No loops yet: just write out every step.`,
@@ -141,6 +146,7 @@ Draw a green square with sides of 50 pixels. No loops yet: just write out every 
     id: 'one-load',
     lesson: '1.3 Load and store',
     title: 'One load is enough',
+    learn: 'A store copies a register to memory without changing the register.',
     description: `Storing a value doesn't change the register it came from. \`STA\` copies A to memory, and A keeps its value.
 
 Draw a square with sides of 64 pixels using only a single load instruction.
@@ -167,6 +173,7 @@ Hint: \`PEN\` accepts any non-zero value to put the pen down. And how many units
     id: 'far-right',
     lesson: '2.4 16-bit numbers',
     title: 'Beyond 255',
+    learn: 'Split numbers above 255 into a low byte and a high byte.',
     description: `The screen is 320 pixels wide, but a byte only goes up to 255. So the turtle's X position has two registers: \`X_LO\` (low byte) and \`X_HI\` (high byte). Writing to them moves the turtle without drawing.
 
 Move the turtle to X = 300, Y = 20 (register \`Y_POS\`), turn it to face down (\`HEADING\` 128) and draw a line 150 pixels long.
@@ -199,6 +206,7 @@ Hint: \`<300\` gives the low byte of 300 and \`>300\` gives the high byte. Can y
     id: 'stairs',
     lesson: '2.3 Overflow and wraparound',
     title: 'Turning left',
+    learn: 'Bytes wrap around at 256, so adding 192 is the same as subtracting 64.',
     description: `\`TURN\` only turns right. But the heading is a single byte, so it wraps around: 255 + 1 = 0.
 
 Draw a staircase that goes up and to the right: forward 20, right turn, forward 20, left turn, three times.
@@ -244,6 +252,7 @@ Which value do you need to store in \`TURN\` to turn left?`,
     id: 'loop-square',
     lesson: '3.2 Branching basics',
     title: 'Loop it',
+    learn: 'Count down with DEX and repeat with BNE until the Z flag is set.',
     description: `Draw a square with sides of 60 pixels. This time, the whole program must fit in 24 bytes, so writing out every side won't work.
 
 Use the X register as a counter: \`LDX #4\` sets it, \`DEX\` decrements it and sets the Z flag when it reaches zero, and \`BNE label\` jumps back while it isn't zero yet.`,
@@ -275,6 +284,7 @@ loop:
     id: 'spiral',
     lesson: '2.1 Addition with ADC',
     title: 'Square spiral',
+    learn: 'Add with CLC and ADC, and end a loop with CMP.',
     description: `Draw a spiral: sides of 10, 20, 30 … 150 pixels, with a right turn after each.
 
 Keep the length in A and add 10 each time with \`CLC\` / \`ADC #10\`. Stop with \`CMP #160\` / \`BNE\` once the length reaches 160.
@@ -310,6 +320,7 @@ loop:
     id: 'wall',
     lesson: '3.8 Bit testing',
     title: 'Walk to the wall',
+    learn: 'Poll a hardware status bit with BIT and BPL.',
     description: `The turtle walks at a strange angle. Draw a line until it reaches the edge of the screen, without calculating the distance.
 
 Move forward one pixel at a time and check \`STATUS\` after every step: bit 7 is set when the turtle is at an edge. \`BIT STATUS\` copies bit 7 into the N flag, so \`BPL\` ("branch if plus", N clear) keeps walking.`,
@@ -341,6 +352,7 @@ walk:
     id: 'house',
     lesson: '4.3 Indexed addressing',
     title: 'Shapes from a table',
+    learn: 'Walk through data tables with indexed addressing (LDA table,X).',
     description: `Programs often keep their data in tables. The house below is described by two tables: the length of each side, and the turn after it. A length of 0 marks the end.
 
 Write a loop that walks through the tables with X as the index: \`LDA lengths,X\` reads the byte at \`lengths + X\`.`,
@@ -380,6 +392,7 @@ turns:   .byte 32, 64, 32, 64, 0
     id: 'sos',
     lesson: 'Numbers · Signed bytes',
     title: 'Morse code',
+    learn: "Negative numbers in two's complement, the N flag and BMI.",
     description: `A byte is just 8 bits. Whether $F8 means 248 or −8 is up to you. In two's complement, bit 7 is the sign: $00–$7F are 0 to 127, and $80–$FF stand for −128 to −1.
 
 The table spells SOS in Morse code. Positive values are marks to draw, negative values are gaps, and 0 ends the message. ca65 won't put a negative number in a byte by itself. \`<-8\` asks for the low byte of −8, which is its two's complement form, $F8.
@@ -447,6 +460,7 @@ signals:
     id: 'fence',
     lesson: 'Numbers · Multi-byte numbers',
     title: 'A fence across the screen',
+    learn: 'Add and compare 16-bit numbers by passing the carry from byte to byte.',
     description: `The screen is 320 pixels wide, so the position of a fence post needs two bytes. Add multi-byte numbers the way you add on paper: start with the low byte and let the carry flag take whatever doesn't fit over to the high byte.
 
 \`CLC\` before the first \`ADC\`. On the high byte, \`ADC #0\` adds just the carry.
@@ -518,6 +532,7 @@ post:
     id: 'shrink',
     lesson: 'Arithmetic · Subtraction with SBC',
     title: 'Spiral inwards',
+    learn: 'Subtract with SEC and SBC, and spot a borrow in the carry flag.',
     description: `\`SBC\` subtracts a value from A, and also subtracts 1 if the carry is clear. The carry works as an inverted "borrow", so set it with \`SEC\` before you subtract.
 
 Afterwards, the carry tells you whether the result fit. It's still set if no borrow was needed. It's clear if the result went below zero and wrapped around.
@@ -562,6 +577,7 @@ loop:
     id: 'doubling',
     lesson: 'Arithmetic · Shift left with ASL',
     title: 'Doubling spiral',
+    learn: 'Multiply by two with ASL, which pushes the top bit into the carry.',
     description: `In decimal, appending a 0 multiplies a number by ten. In binary, it doubles the number. \`ASL A\` (arithmetic shift left) moves all bits of A one place to the left. A 0 comes in at the bottom, and the top bit falls out into the carry.
 
 Draw a spiral whose sides double: 2, 4, 8 … 128 pixels, turning right after each. Stop when the 1 bit falls out of A into the carry, without using \`CMP\`.`,
@@ -599,6 +615,7 @@ loop:
     id: 'barcode',
     lesson: 'Arithmetic · Rotate with ROL',
     title: 'A 16-bit barcode',
+    learn: 'Shift a multi-byte number in memory with ASL and ROL.',
     description: `\`ROL\` (rotate left) works like \`ASL\`, except that the old carry comes in at the bottom instead of a 0. That's how you shift a number that spans several bytes: \`ASL\` the low byte, then \`ROL\` the high byte. The carry moves the bit that falls out of the low byte into the high byte.
 
 Shifts and rotates also work directly on memory: \`ASL code\` shifts the byte at \`code\` and leaves A alone.
@@ -672,6 +689,7 @@ short:
     id: 'odd-even',
     lesson: 'Arithmetic · Shift right with LSR',
     title: 'Odd or even',
+    learn: 'Halve a number with LSR and test whether it is odd.',
     description: `\`LSR A\` (logical shift right) moves all bits of A one place to the right, which halves the number and drops the remainder. A 0 comes in at the top, and the lowest bit falls into the carry.
 
 The lowest bit is the remainder after halving, and it's 1 exactly when a number is odd. So \`LSR\` followed by \`BCS\` or \`BCC\` is a quick odd/even test.
@@ -741,6 +759,7 @@ sides: .byte 30, 45, 60, 25, 50, 35, 40, 55, 0
     id: 'times-ten',
     lesson: 'Arithmetic · Multiplication',
     title: 'Times ten',
+    learn: 'Multiply by ten without a multiply instruction: shifts plus one addition.',
     description: `There's no multiply instruction, but shifts and additions get you there. Ten is 2 × (4 + 1). So double the number twice (×4), add the original (×5), and double once more (×10). Store a copy of the original before you start shifting.
 
 That's how a program turns typed digits into a number: for 2, 1, 7 it computes (2 × 10 + 1) × 10 + 7 = 217.
@@ -817,6 +836,7 @@ digits: .byte 4, 9, 6, 0, 8, 5, 2, $ff
     id: 'squares',
     lesson: 'Subroutines · JSR and RTS',
     title: 'Nested squares',
+    learn: 'Write your own subroutine and call it with JSR and RTS.',
     description: `\`JSR square\` (jump to subroutine) pushes the return address onto the stack and jumps to \`square\`. \`RTS\` (return from subroutine) pulls that address off again and continues right after the \`JSR\`. So you can call a subroutine from anywhere, as often as you like.
 
 Write a subroutine \`square\` that draws a square with side length A. Then call it three times to draw nested squares of 30, 60 and 90 pixels.
@@ -863,6 +883,7 @@ square:
     id: 'fan',
     lesson: 'Subroutines · Calls within calls',
     title: 'A fan of squares',
+    learn: 'Call subroutines from subroutines, and keep track of the registers they change.',
     description: `Subroutines can call other subroutines. Each \`JSR\` pushes one more return address, and each \`RTS\` pulls the most recent one, so the stack always knows the way back.
 
 Write \`fan\`: it draws 8 squares by calling the finished \`square\` subroutine, turning 24 units after each square.
@@ -938,6 +959,7 @@ square:
     id: 'polygons',
     lesson: '6.3 Passing parameters',
     title: 'A polygon subroutine',
+    learn: 'Pass parameters in registers and zero page, and write a tight inner loop.',
     description: `The main program is already written: it calls \`polygon\` three times with \`JSR\`. Write the subroutine.
 
 The calling convention: X = number of sides, Y = turn after each side, and the side length is in the zero page variable \`side\`. The subroutine may change A, X and Y. End it with \`RTS\`.
@@ -1029,6 +1051,7 @@ polygon:
     id: 'sandbox',
     lesson: '7.5 Reading input',
     title: 'Sandbox: steer the turtle',
+    learn: 'Free play: read the keyboard, wait for frames and steer the turtle.',
     description: `No goal here: experiment! This program waits for each new frame (\`FRAME\` counts up 60 times a second), moves one pixel and turns when you press an arrow key.
 
 Run it, click the screen and steer with ← and →. Try adding colors on number keys, or using \`RANDOM\`.`,

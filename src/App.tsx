@@ -9,6 +9,7 @@ import { Editor } from './ui/Editor'
 import { IoPanel } from './ui/IoPanel'
 import { Screen } from './ui/Screen'
 import { ZeroPage } from './ui/ZeroPage'
+import { exerciseUrl, loadJson, STORAGE } from './storage'
 
 type Speed = { label: string; ips: number } | { label: string; cyclesPerFrame: number }
 
@@ -24,29 +25,19 @@ const DEFAULT_SPEED = 2
 
 type AssemblerKind = 'ca65' | 'builtin'
 
-const STORAGE = {
-  exercise: 'turtle6502.exercise',
-  sources: 'turtle6502.sources',
-  solved: 'turtle6502.solved',
-  assembler: 'turtle6502.assembler',
-}
-
 /** Delay before re-assembling with ca65 after an edit. */
 const CA65_DEBOUNCE_MS = 120
 
-function loadJson<T>(key: string, fallback: T): T {
-  try {
-    return JSON.parse(localStorage.getItem(key) ?? '') as T
-  } catch {
-    return fallback
-  }
-}
+const isExercise = (id: string | null): id is string => EXERCISES.some((e) => e.id === id)
 
 export default function App() {
   const machine = useMemo(() => new Machine(), [])
+  // A link like /?exercise=sos wins over the last exercise you worked on.
   const [exId, setExId] = useState(() => {
+    const linked = new URLSearchParams(location.search).get('exercise')
+    if (isExercise(linked)) return linked
     const saved = localStorage.getItem(STORAGE.exercise)
-    return EXERCISES.some((e) => e.id === saved) ? saved! : EXERCISES[0].id
+    return isExercise(saved) ? saved : EXERCISES[0].id
   })
   const exIndex = EXERCISES.findIndex((e) => e.id === exId)
   const ex: Exercise = EXERCISES[exIndex]
@@ -98,7 +89,12 @@ export default function App() {
   const redraw = () => setTick((t) => t + 1)
   const isLoaded = loaded === source
 
-  useEffect(() => localStorage.setItem(STORAGE.exercise, exId), [exId])
+  useEffect(() => {
+    localStorage.setItem(STORAGE.exercise, exId)
+    // Keep the address bar in step, so the current exercise can be linked.
+    const url = exerciseUrl(exId)
+    if (location.pathname + location.search !== url) history.replaceState(null, '', url)
+  }, [exId])
   useEffect(() => localStorage.setItem(STORAGE.sources, JSON.stringify(sources)), [sources])
   useEffect(() => localStorage.setItem(STORAGE.solved, JSON.stringify(solved)), [solved])
   useEffect(() => localStorage.setItem(STORAGE.assembler, assembler), [assembler])
@@ -263,6 +259,9 @@ export default function App() {
           <button onClick={() => goTo(exIndex + 1)} disabled={exIndex === EXERCISES.length - 1} aria-label="Next exercise">
             →
           </button>
+          <a className="nav-link" href="/exercises">
+            All exercises
+          </a>
         </nav>
         <label className="assembler-pick">
           <span className="muted">Assembler</span>

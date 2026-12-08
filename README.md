@@ -10,6 +10,12 @@ npm test         # vitest
 npm run build
 ```
 
+## Pages
+
+- `/`: the editor. `/?exercise=<id>` opens a specific exercise.
+- `/exercises`: all exercises with what each one teaches and a preview of its
+  goal. A static host must serve `index.html` for this path too.
+
 ## Structure
 
 | Path | What |
