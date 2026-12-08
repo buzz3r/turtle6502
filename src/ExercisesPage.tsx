@@ -1,5 +1,6 @@
 import { goalSegments } from './exercises/check'
 import { EXERCISES, type Exercise } from './exercises/exercises'
+import { findLesson, lessonsByTopic } from './lessons/lessons'
 import { PALETTE, SCREEN_H, SCREEN_W } from './machine/turtle'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
 import { PageHeader } from './ui/PageHeader'
@@ -24,30 +25,51 @@ export default function ExercisesPage() {
           Each exercise teaches one idea of 6502 assembly. Your program steers a turtle, and you solve the exercise by
           drawing the goal shown in the preview.
         </p>
-        <ol className="cards">
-          {EXERCISES.map((ex, i) => (
-            <li key={ex.id}>
-              <a className={`card${solved[ex.id] ? ' is-solved' : ''}`} href={exerciseUrl(ex.id)}>
-                <Preview ex={ex} />
-                {solved[ex.id] && (
-                  <span className="card-check" title="Solved">
-                    ✓
-                  </span>
-                )}
-                <div className="card-body">
-                  <div className="lesson">{ex.lesson}</div>
-                  <h2>
-                    <span className="muted">{i + 1}.</span> {ex.title}
-                  </h2>
-                  <p>{ex.learn}</p>
-                </div>
-              </a>
-            </li>
-          ))}
-        </ol>
+        {exercisesByTopic().map(({ topic, exercises }) => (
+          <section key={topic} className="lesson-group">
+            <h2 className="lesson">{topic}</h2>
+            <ol className="cards">
+              {exercises.map((ex) => (
+                <li key={ex.id}>
+                  <a className={`card${solved[ex.id] ? ' is-solved' : ''}`} href={exerciseUrl(ex.id)}>
+                    <Preview ex={ex} />
+                    {solved[ex.id] && (
+                      <span className="card-check" title="Solved">
+                        ✓
+                      </span>
+                    )}
+                    <div className="card-body">
+                      <div className="lesson">{ex.lesson}</div>
+                      <h3>{ex.title}</h3>
+                      <p>{ex.learn}</p>
+                    </div>
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </section>
+        ))}
       </main>
     </div>
   )
+}
+
+const BASICS = 'Basics'
+const FREE_PLAY = 'Free play'
+
+/** The exercise's lesson topic; exercises without a lesson are basics, or free play if they aren't graded. */
+const topicOf = (ex: Exercise) =>
+  (ex.lessonId && findLesson(ex.lessonId)?.topic) || (ex.solution ? BASICS : FREE_PLAY)
+
+/**
+ * The exercises grouped by the same topics as the lessons, with basics first
+ * and free play last.
+ */
+function exercisesByTopic() {
+  const order = [BASICS, ...lessonsByTopic().map((g) => g.topic), FREE_PLAY]
+  return order
+    .map((topic) => ({ topic, exercises: EXERCISES.filter((ex) => topicOf(ex) === topic) }))
+    .filter((g) => g.exercises.length > 0)
 }
 
 /** A small drawing of the exercise's goal. */

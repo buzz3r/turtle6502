@@ -115,8 +115,13 @@ nav {
   display: flex;
   gap: 6px;
 }
-nav select {
-  min-width: 280px;
+.nav-position {
+  align-self: center;
+  min-width: 4.5em;
+  text-align: center;
+  color: var(--muted);
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
 }
 .assembler-pick {
   margin-left: auto;
@@ -360,7 +365,8 @@ main.exercise-list {
   min-width: 0;
   padding-right: 14px;
 }
-.card-body h2 {
+.card-body h2,
+.card-body h3 {
   margin: 2px 0 4px;
   font-size: 16px;
 }
@@ -379,10 +385,6 @@ main.exercise-list {
 }
 .lesson-cards .card-body {
   padding: 4px 6px;
-}
-.lesson-cards .card-body h3 {
-  margin: 0 0 4px;
-  font-size: 16px;
 }
 .lesson-group {
   margin-bottom: 28px;

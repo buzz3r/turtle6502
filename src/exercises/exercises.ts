@@ -190,7 +190,7 @@ const avoids = (mnemonic: string): Rule => ({
 export const EXERCISES: Exercise[] = [
   {
     id: 'first-line',
-    lesson: '1.3 Load and store',
+    lesson: 'Load and store',
     title: 'Your first line',
     learn: 'Load a value with LDA and store it in a memory-mapped register with STA.',
     description: `The turtle sits in the middle of the screen, facing up. You control it by writing bytes to special addresses: the Turtle Chip's registers.
@@ -216,7 +216,7 @@ Now make the turtle move forward 60 pixels by storing 60 in \`FORWARD\`.`,
   },
   {
     id: 'corner',
-    lesson: '1.3 Load and store',
+    lesson: 'Load and store',
     title: 'Turn the corner',
     learn: 'Combine a sequence of stores to move and turn the turtle.',
     description: `\`TURN\` turns the turtle to the right. A full circle is 256 units, so a right angle is 64.
@@ -242,7 +242,7 @@ Draw the goal: forward 40, turn right by a right angle, forward 80.`,
   },
   {
     id: 'green-square',
-    lesson: '1.3 Load and store',
+    lesson: 'Load and store',
     title: 'A green square',
     learn: 'Write a program step by step, and change the pen color.',
     description: `Store a number from 0 to 15 in \`COLOR\` to change the pen color. Green is 5.
@@ -279,7 +279,7 @@ Draw a green square with sides of 50 pixels. No loops yet: just write out every 
   },
   {
     id: 'one-load',
-    lesson: '1.3 Load and store',
+    lesson: 'Load and store',
     title: 'One load is enough',
     learn: 'A store copies a register to memory without changing the register.',
     description: `Storing a value doesn't change the register it came from. \`STA\` copies A to memory, and A keeps its value.
@@ -306,7 +306,7 @@ Hint: \`PEN\` accepts any non-zero value to put the pen down. And how many units
   },
   {
     id: 'far-right',
-    lesson: '2.4 16-bit numbers',
+    lesson: '16-bit numbers',
     lessonId: 'add-subtract',
     title: 'Beyond 255',
     learn: 'Split numbers above 255 into a low byte and a high byte.',
@@ -340,7 +340,7 @@ Hint: \`<300\` gives the low byte of 300 and \`>300\` gives the high byte. Can y
   },
   {
     id: 'stairs',
-    lesson: '2.3 Overflow and wraparound',
+    lesson: 'Overflow and wraparound',
     lessonId: 'signed-numbers',
     title: 'Turning left',
     learn: 'Bytes wrap around at 256, so adding 192 is the same as subtracting 64.',
@@ -387,7 +387,7 @@ Which value do you need to store in \`TURN\` to turn left?`,
   },
   {
     id: 'loop-square',
-    lesson: '3.2 Branching basics',
+    lesson: 'Branching basics',
     title: 'Loop it',
     learn: 'Count down with DEX and repeat with BNE until the Z flag is set.',
     description: `Draw a square with sides of 60 pixels. This time, the whole program must fit in 24 bytes, so writing out every side won't work.
@@ -420,7 +420,7 @@ loop:
   },
   {
     id: 'spiral',
-    lesson: '2.1 Addition with ADC',
+    lesson: 'Addition with ADC',
     lessonId: 'add-subtract',
     title: 'Square spiral',
     learn: 'Add with CLC and ADC, and end a loop with CMP.',
@@ -457,7 +457,7 @@ loop:
   },
   {
     id: 'wall',
-    lesson: '3.8 Bit testing',
+    lesson: 'Bit testing',
     title: 'Walk to the wall',
     learn: 'Poll a hardware status bit with BIT and BPL.',
     description: `The turtle walks at a strange angle. Draw a line until it reaches the edge of the screen, without calculating the distance.
@@ -489,7 +489,7 @@ walk:
   },
   {
     id: 'house',
-    lesson: '4.3 Indexed addressing',
+    lesson: 'Indexed addressing',
     title: 'Shapes from a table',
     learn: 'Walk through data tables with indexed addressing (LDA table,X).',
     description: `Programs often keep their data in tables. The house below is described by two tables: the length of each side, and the turn after it. A length of 0 marks the end.
@@ -1097,7 +1097,7 @@ square:
   },
   {
     id: 'polygons',
-    lesson: '6.3 Passing parameters',
+    lesson: 'Passing parameters',
     lessonId: 'subroutines',
     title: 'A polygon subroutine',
     learn: 'Pass parameters in registers and zero page, and write a tight inner loop.',
@@ -1543,7 +1543,7 @@ ${VECTOR_ROUTINES}`,
   },
   {
     id: 'sandbox',
-    lesson: '7.5 Reading input',
+    lesson: 'Reading input',
     title: 'Sandbox: steer the turtle',
     learn: 'Free play: read the keyboard, wait for frames and steer the turtle.',
     description: `No goal here: experiment! This program waits for each new frame (\`FRAME\` counts up 60 times a second), moves one pixel and turns when you press an arrow key.

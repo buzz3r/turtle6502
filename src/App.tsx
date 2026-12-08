@@ -251,14 +251,9 @@ export default function App() {
           <button onClick={() => goTo(exIndex - 1)} disabled={exIndex === 0} aria-label="Previous exercise">
             ←
           </button>
-          <select value={exId} onChange={(e) => setExId(e.target.value)}>
-            {EXERCISES.map((e, i) => (
-              <option key={e.id} value={e.id}>
-                {solved[e.id] ? '✓ ' : ''}
-                {i + 1}. {e.title}
-              </option>
-            ))}
-          </select>
+          <span className="nav-position" title="Exercise number">
+            {exIndex + 1} / {EXERCISES.length}
+          </span>
           <button onClick={() => goTo(exIndex + 1)} disabled={exIndex === EXERCISES.length - 1} aria-label="Next exercise">
             →
           </button>
@@ -290,7 +285,7 @@ export default function App() {
       <main>
         <div className="col col-left">
           <section className="panel task">
-            <div className="lesson">Lesson {ex.lesson}</div>
+            <div className="lesson">{ex.lesson}</div>
             <h2>
               {ex.title} {solved[ex.id] && <span className="solved-badge">✓ solved</span>}
             </h2>
