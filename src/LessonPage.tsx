@@ -52,8 +52,6 @@ export default function LessonPage({ id }: { id: string }) {
             </ul>
           </section>
         )}
-
-        {lesson.source && <p className="source muted">{lesson.source} Text and graphics are our own.</p>}
       </main>
     </div>
   )
