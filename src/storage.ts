@@ -5,6 +5,7 @@ export const STORAGE = {
   sources: 'turtle6502.sources',
   solved: 'turtle6502.solved',
   assembler: 'turtle6502.assembler',
+  side: 'turtle6502.side',
 }
 
 export function loadJson<T>(key: string, fallback: T): T {

@@ -49,17 +49,6 @@ export function ZeroPage({ machine }: { machine: Machine }) {
 
   const dpr = typeof window === 'undefined' ? 1 : window.devicePixelRatio || 1
   return (
-    <section className="panel">
-      <h3>
-        Zero page <span className="muted">$00–$FF</span>
-      </h3>
-      <canvas
-        ref={canvas}
-        width={SIZE * dpr}
-        height={SIZE * dpr}
-        style={{ width: SIZE, height: SIZE }}
-        className="zp"
-      />
-    </section>
+    <canvas ref={canvas} width={SIZE * dpr} height={SIZE * dpr} style={{ width: SIZE, height: SIZE }} className="zp" />
   )
 }

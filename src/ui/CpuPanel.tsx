@@ -24,8 +24,7 @@ export function CpuPanel({ machine }: { machine: Machine }) {
   const next = disassemble((a) => machine.peek(a), cpu.pc)
 
   return (
-    <section className="panel">
-      <h3>CPU</h3>
+    <>
       <table className="regs">
         <tbody>
           {(['a', 'x', 'y'] as const).map((r) => (
@@ -65,6 +64,6 @@ export function CpuPanel({ machine }: { machine: Machine }) {
           <b>{machine.instructions.toLocaleString('en')}</b> instructions
         </span>
       </div>
-    </section>
+    </>
   )
 }

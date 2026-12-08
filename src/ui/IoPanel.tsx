@@ -19,22 +19,17 @@ export function IoPanel({ machine }: { machine: Machine }) {
   })
 
   return (
-    <section className="panel">
-      <h3>
-        Turtle Chip <span className="muted">$D000</span>
-      </h3>
-      <table className="io">
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.name} className={r.written ? 'written' : undefined} title={`write: ${r.write}\nread: ${r.read}`}>
-              <td className="io-name">{r.name}</td>
-              <td className="muted">{hex(IO_BASE + r.offset, 4)}</td>
-              <td className="v-hex">{r.write !== '–' && r.read === '–' ? '' : hex(r.value)}</td>
-              <td className="io-help">{r.read === '–' ? r.write : r.write === '–' ? r.read : r.write}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </section>
+    <table className="io">
+      <tbody>
+        {rows.map((r) => (
+          <tr key={r.name} className={r.written ? 'written' : undefined} title={`write: ${r.write}\nread: ${r.read}`}>
+            <td className="io-name">{r.name}</td>
+            <td className="muted">{hex(IO_BASE + r.offset, 4)}</td>
+            <td className="v-hex">{r.write !== '–' && r.read === '–' ? '' : hex(r.value)}</td>
+            <td className="io-help">{r.read === '–' ? r.write : r.write === '–' ? r.read : r.write}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   )
 }

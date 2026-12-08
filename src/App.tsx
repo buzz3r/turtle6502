@@ -8,6 +8,7 @@ import { CpuPanel } from './ui/CpuPanel'
 import { Editor } from './ui/Editor'
 import { IoPanel } from './ui/IoPanel'
 import { Screen } from './ui/Screen'
+import { SidePanel } from './ui/SidePanel'
 import { ZeroPage } from './ui/ZeroPage'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
 import { url } from './paths'
@@ -367,11 +368,13 @@ export default function App() {
           )}
         </div>
 
-        <div className="col col-right">
-          <CpuPanel machine={machine} />
-          <IoPanel machine={machine} />
-          <ZeroPage machine={machine} />
-        </div>
+        <SidePanel
+          sections={[
+            { id: 'cpu', title: 'CPU', content: <CpuPanel machine={machine} /> },
+            { id: 'zp', title: 'Zero page', note: '$00–$FF', content: <ZeroPage machine={machine} /> },
+            { id: 'io', title: 'Turtle Chip', note: '$D000', content: <IoPanel machine={machine} /> },
+          ]}
+        />
       </main>
     </div>
   )
