@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { assembleProgram, checkExercise, goalSegments } from './check'
 import { EXERCISES } from './exercises'
+import { findLesson } from '../lessons/lessons'
 
 describe('exercises', () => {
   it('have unique ids', () => {
@@ -8,11 +9,24 @@ describe('exercises', () => {
     expect(new Set(ids).size).toBe(ids.length)
   })
 
+  it('link only to lessons that exist', () => {
+    const missing = EXERCISES.filter((e) => e.lessonId && !findLesson(e.lessonId)).map((e) => e.id)
+    expect(missing).toEqual([])
+  })
+
   for (const ex of EXERCISES) {
     describe(ex.id, () => {
-      it('starter code assembles', () => {
-        expect(assembleProgram(ex.starter).errors).toEqual([])
-      })
+      if (ex.starterError) {
+        it('starter code fails to assemble as intended', () => {
+          const errors = assembleProgram(ex.starter).errors
+          expect(errors.length).toBeGreaterThan(0)
+          expect(errors[0].message).toMatch(ex.starterError!)
+        })
+      } else {
+        it('starter code assembles', () => {
+          expect(assembleProgram(ex.starter).errors).toEqual([])
+        })
+      }
 
       if (!ex.solution) return
 

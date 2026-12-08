@@ -51,6 +51,13 @@ describe('ca65 and the built-in assembler agree', () => {
       it(`${ex.id} ${kind}`, async () => {
         const builtin = assembleProgram(source)
         const real = await assembleWithCa65(source)
+        if (kind === 'starter' && ex.starterError) {
+          // Both reject it, for the same reason.
+          expect(real.errors[0]?.message).toMatch(ex.starterError)
+          expect(builtin.errors[0]?.message).toMatch(ex.starterError)
+          expect(real.errors[0].line).toBe(builtin.errors[0].line)
+          return
+        }
         expect(real.errors).toEqual([])
         expect(bytesOf(real)).toEqual(bytesOf(builtin))
         expect([...real.addrToLine]).toEqual([...builtin.addrToLine])

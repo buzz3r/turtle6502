@@ -1,10 +1,20 @@
-import { StrictMode } from 'react'
+import { StrictMode, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
 import ExercisesPage from './ExercisesPage'
+import LessonPage from './LessonPage'
+import LessonsPage from './LessonsPage'
 import './App.css'
 
-// Two pages, chosen by path: the exercise list and the editor.
-const isList = location.pathname.replace(/\/+$/, '') === '/exercises'
+/** Pick the page from the path. Every other path shows the editor. */
+function route(path: string): ReactNode {
+  if (path === '/exercises') return <ExercisesPage />
+  if (path === '/lessons') return <LessonsPage />
+  const lesson = path.match(/^\/lessons\/([^/]+)$/)
+  if (lesson) return <LessonPage id={decodeURIComponent(lesson[1])} />
+  return <App />
+}
 
-createRoot(document.getElementById('root')!).render(<StrictMode>{isList ? <ExercisesPage /> : <App />}</StrictMode>)
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>{route(location.pathname.replace(/\/+$/, '') || '/')}</StrictMode>,
+)

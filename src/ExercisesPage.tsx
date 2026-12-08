@@ -2,6 +2,7 @@ import { goalSegments } from './exercises/check'
 import { EXERCISES, type Exercise } from './exercises/exercises'
 import { PALETTE, SCREEN_H, SCREEN_W } from './machine/turtle'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
+import { PageHeader } from './ui/PageHeader'
 
 /** /exercises: every exercise with what it teaches, linking to the editor. */
 export default function ExercisesPage() {
@@ -11,19 +12,11 @@ export default function ExercisesPage() {
 
   return (
     <div className="app">
-      <header>
-        <a className="brand" href="/">
-          Turtle <span>6502</span>
-        </a>
-        <nav>
-          <a className="nav-link" href="/">
-            ← Back to the editor
-          </a>
-        </nav>
+      <PageHeader active="/exercises">
         <div className="progress push-right">
           {done} / {total} solved
         </div>
-      </header>
+      </PageHeader>
 
       <main className="exercise-list">
         <h1>Exercises</h1>

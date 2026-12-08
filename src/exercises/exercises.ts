@@ -1,4 +1,5 @@
 import type { AsmResult } from '../asm/assembler'
+import type { Mode } from '../emu/opcodes'
 import type { Machine } from '../machine/machine'
 
 export interface Rule {
@@ -28,9 +29,16 @@ export interface Exercise {
   defaultSpeed?: number
   /** Where to read more, e.g. a book chapter. */
   reading?: string
+  /** The lesson (see src/lessons) that explains this exercise's topic. */
+  lessonId?: string
+  /** The starter deliberately doesn't assemble; its error matches this. */
+  starterError?: RegExp
 }
 
 const CH4 = 'Machine Language for Commodore Machines, chapter 4'
+const CH5 = 'Machine Language for Commodore Machines, chapter 5'
+
+const BRANCHES = ['BCC', 'BCS', 'BEQ', 'BMI', 'BNE', 'BPL', 'BVC', 'BVS', 'JMP']
 
 const atMostLoads = (n: number): Rule => ({
   description: `Uses at most ${n} load instruction${n === 1 ? '' : 's'} (LDA, LDX, LDY).`,
@@ -45,6 +53,138 @@ const uses = (mnemonic: string): Rule => ({
   check: ({ program }) =>
     program.instructions.some((i) => i.mnemonic === mnemonic) ? null : `Doesn't use ${mnemonic} yet.`,
 })
+
+const usesMode = (mode: Mode, example: string): Rule => ({
+  description: `Uses ${example}.`,
+  check: ({ program }) => (program.instructions.some((i) => i.mode === mode) ? null : `Doesn't use ${example} yet.`),
+})
+
+const noImmediates: Rule = {
+  description: 'No immediate operands (#).',
+  check: ({ program }) => {
+    const n = program.instructions.filter((i) => i.mode === 'imm').length
+    return n ? `Has ${n} immediate operand${n === 1 ? '' : 's'} (#).` : null
+  },
+}
+
+const noBranchMnemonics: Rule = {
+  description: 'No branch or jump mnemonics.',
+  check: ({ program }) => {
+    const used = [...new Set(program.instructions.map((i) => i.mnemonic).filter((m) => BRANCHES.includes(m)))]
+    return used.length ? `Uses ${used.join(', ')}.` : null
+  },
+}
+
+/** One tooth of the "out of reach" gear: out, along, back in. 40 bytes. */
+const TOOTH = `    lda #10
+    sta FORWARD
+    lda #192        ; left
+    sta TURN
+    lda #10
+    sta FORWARD
+    lda #64         ; right
+    sta TURN
+    lda #10
+    sta FORWARD
+    lda #64         ; right
+    sta TURN
+    lda #10
+    sta FORWARD
+    lda #192        ; left
+    sta TURN
+`
+
+const gearSide = `${[1, 2, 3, 4].map((n) => `    ; tooth ${n}\n${TOOTH}`).join('')}    lda #64         ; corner
+    sta TURN
+`
+
+/** Shared by the pointer exercise's starter and solution. */
+const SHAPES_MAIN = `shape = $20         ; pointer: $20 = low byte, $21 = high byte
+
+main:
+    lda #1
+    sta PEN
+
+    lda #<square    ; shape = the address of square
+    sta shape
+    lda #>square
+    sta shape+1
+    lda #40
+    jsr draw_at
+
+    lda #<triangle
+    sta shape
+    lda #>triangle
+    sta shape+1
+    lda #120
+    jsr draw_at
+
+    lda #<star
+    sta shape
+    lda #>star
+    sta shape+1
+    lda #215
+    jsr draw_at
+    brk
+
+; Move to X = A, Y = 140, face up, and draw the shape.
+draw_at:
+    sta X_LO
+    lda #140
+    sta Y_POS
+    lda #0
+    sta HEADING
+    jsr draw
+    rts
+`
+
+const SHAPES_DATA = `
+square:   .byte 50, 64, 50, 64, 50, 64, 50, 64, 0
+triangle: .byte 60, 85, 60, 85, 60, 85, 0
+star:     .byte 60, 102, 60, 102, 60, 102, 60, 102, 60, 102, 0
+`
+
+/** Shared by the vector exercise's starter and solution. */
+const VECTOR_ROUTINES = `
+; The shape routines. Each keeps X.
+square:
+    ldy #4
+@loop:
+    lda #40
+    sta FORWARD
+    lda #64
+    sta TURN
+    dey
+    bne @loop
+    rts
+
+triangle:
+    ldy #3
+@loop:
+    lda #46
+    sta FORWARD
+    lda #85
+    sta TURN
+    dey
+    bne @loop
+    rts
+
+diamond:
+    lda #32
+    sta TURN
+    ldy #4
+@loop:
+    lda #30
+    sta FORWARD
+    lda #64
+    sta TURN
+    dey
+    bne @loop
+    rts
+
+; What to draw, left to right. 0 ends the plan.
+plan: .word square, triangle, diamond, square, 0
+`
 
 const avoids = (mnemonic: string): Rule => ({
   description: `Doesn't use ${mnemonic}.`,
@@ -279,6 +419,7 @@ loop:
     brk
 `,
     maxBytes: 24,
+    lessonId: 'branches',
   },
   {
     id: 'spiral',
@@ -387,6 +528,7 @@ done:
 lengths: .byte 60, 42, 42, 60, 60, 0
 turns:   .byte 32, 64, 32, 64, 0
 `,
+    lessonId: 'indexed',
   },
   {
     id: 'sos',
@@ -610,6 +752,7 @@ loop:
 `,
     rules: [uses('ASL'), avoids('CMP')],
     reading: `${CH4}, "Left Shift: Multiplication by Two" (pp. 61–62)`,
+    lessonId: 'shift-and-rotate',
   },
   {
     id: 'barcode',
@@ -684,6 +827,7 @@ short:
 `,
     rules: [uses('ROL')],
     reading: `${CH4}, "Left Shift" and "Comments on Shift and Rotate" (pp. 61–65)`,
+    lessonId: 'shift-and-rotate',
   },
   {
     id: 'odd-even',
@@ -754,6 +898,7 @@ sides: .byte 30, 45, 60, 25, 50, 35, 40, 55, 0
     matchColor: true,
     rules: [uses('LSR')],
     reading: `${CH4}, "Right Shift and Rotate: Dividing by Two" (pp. 63–64)`,
+    lessonId: 'shift-and-rotate',
   },
   {
     id: 'times-ten',
@@ -831,6 +976,7 @@ digits: .byte 4, 9, 6, 0, 8, 5, 2, $ff
 `,
     rules: [uses('ASL')],
     reading: `${CH4}, "Multiplication" (pp. 62–63)`,
+    lessonId: 'shift-and-rotate',
   },
   {
     id: 'squares',
@@ -1046,6 +1192,366 @@ polygon:
     rts
 `,
     maxCycles: 280,
+  },
+  {
+    id: 'value-or-address',
+    lesson: 'Address modes · Immediate or memory',
+    title: 'Value or address?',
+    learn: 'Tell immediate operands (#) apart from memory operands, and read values from memory.',
+    description: `\`LDA #70\` loads the number 70 itself: the value is part of the instruction. \`LDA length\` loads whatever is stored at the address \`length\`.
+
+Draw a triangle: 3 sides of 70 pixels, turning 85 after each. This time, every value has to come from the table at the end of the program. No \`#\` anywhere.
+
+Watch out: \`LDA #length\` asks for the address of \`length\` as a value. Here the assembler stops you, because that address is bigger than a byte. If \`length\` were in zero page, the address would fit, and you'd silently load it instead of the 70 stored there.`,
+    starter: `; Triangle: 3 sides of 70, turning 85 after each.
+; Read every value from the table below. No "#" allowed!
+
+    ; your code here
+
+    brk
+
+pen_down: .byte 1
+sides:    .byte 3
+length:   .byte 70
+angle:    .byte 85
+`,
+    solution: `    lda pen_down    ; no "#": read from memory
+    sta PEN
+    ldx sides
+loop:
+    lda length
+    sta FORWARD
+    lda angle
+    sta TURN
+    dex
+    bne loop
+    brk
+
+pen_down: .byte 1
+sides:    .byte 3
+length:   .byte 70
+angle:    .byte 85
+`,
+    rules: [noImmediates],
+    reading: `${CH5}, "Immediate Mode" and "Absolute Mode" (pp. 74–76)`,
+    lessonId: 'address-modes',
+  },
+  {
+    id: 'zero-page-speed',
+    lesson: 'Address modes · Zero page',
+    title: 'Faster in zero page',
+    learn: 'Zero page addresses make instructions shorter and faster, and INC changes memory directly.',
+    description: `This spiral program works, but it's too slow. Its variable \`len\` lives at $0300, so every access needs a two-byte address.
+
+Make it run in at most 1,360 cycles. Two changes get you there:
+
+Move \`len\` into zero page ($00–$FF). Then the assembler uses the one-byte zero page address, which saves a byte and a cycle on every access.
+
+Replace the four instructions that add 1 to \`len\` with \`INC len\`, which adds 1 right in memory.`,
+    starter: `len = $0300         ; the side length, in ordinary memory
+
+    lda #1
+    sta PEN
+    sta len         ; first side: 1 pixel
+loop:
+    lda len
+    sta FORWARD
+    lda #24
+    sta TURN
+    lda len         ; len = len + 1
+    clc
+    adc #1
+    sta len
+    cmp #51
+    bne loop        ; until len reaches 51
+    brk
+`,
+    solution: `len = $30           ; the side length, in zero page
+
+    lda #1
+    sta PEN
+    sta len
+loop:
+    lda len
+    sta FORWARD
+    lda #24
+    sta TURN
+    inc len         ; len = len + 1, right in memory
+    lda len
+    cmp #51
+    bne loop
+    brk
+`,
+    maxCycles: 1360,
+    rules: [uses('INC')],
+    reading: `${CH5}, "Zero-Page Mode" (pp. 76–77) and "Accumulator Mode" (p. 74)`,
+    lessonId: 'address-modes',
+  },
+  {
+    id: 'records',
+    lesson: 'Indexed · Records in a table',
+    title: 'A table of shapes',
+    learn: 'Use base+offset,X to read the fields of fixed-size records, and step X from record to record.',
+    description: `Each shape in the table is a record of 5 bytes: number of sides, turn, side length, x and y. Draw all of them.
+
+X holds the offset of the current record. The fields are at fixed distances from its start, so \`LDA shapes,X\` reads the sides, \`LDA shapes+2,X\` the length, and \`LDA shapes+4,X\` the y position.
+
+To get to the next record, add 5 to X. \`TXA\`, \`CLC\`, \`ADC #5\`, \`TAX\` does that. Y is free to count the sides.`,
+    starter: `; Each record: sides, turn, length, x, y. 0 sides ends the table.
+
+    lda #1
+    sta PEN
+    ldx #0          ; X = offset of the current record
+next:
+    ; load the sides (shapes,x), stop at 0
+    ; move to x (shapes+3,x) and y (shapes+4,x), face up
+    ; draw the polygon, counting the sides down in Y
+    ; X = X + 5, and repeat
+
+done:
+    brk
+
+shapes:
+    .byte 4, 64, 40,  20, 150   ; square
+    .byte 3, 85, 50,  95, 150   ; triangle
+    .byte 5, 51, 35, 170, 150   ; pentagon
+    .byte 6, 43, 25, 240, 150   ; hexagon
+    .byte 0
+`,
+    solution: `    lda #1
+    sta PEN
+    ldx #0
+next:
+    lda shapes,x    ; sides
+    beq done
+    tay             ; Y counts the sides
+    lda shapes+3,x  ; x
+    sta X_LO
+    lda shapes+4,x  ; y
+    sta Y_POS
+    lda #0
+    sta HEADING
+side:
+    lda shapes+2,x  ; length
+    sta FORWARD
+    lda shapes+1,x  ; turn
+    sta TURN
+    dey
+    bne side
+    txa             ; next record: X = X + 5
+    clc
+    adc #5
+    tax
+    jmp next
+done:
+    brk
+
+shapes:
+    .byte 4, 64, 40,  20, 150
+    .byte 3, 85, 50,  95, 150
+    .byte 5, 51, 35, 170, 150
+    .byte 6, 43, 25, 240, 150
+    .byte 0
+`,
+    reading: `${CH5}, "Absolute, Indexed Mode" (pp. 77–78)`,
+    lessonId: 'indexed',
+  },
+  {
+    id: 'out-of-reach',
+    lesson: 'Branches · Reach',
+    title: 'Out of reach',
+    learn: 'Branches only reach about 128 bytes; get further with an inverted branch and JMP, or with subroutines.',
+    description: `This program draws a square with a toothed edge, but it doesn't assemble. The loop body is 166 bytes long, and a branch can only jump back 128 bytes.
+
+Fix it without changing what it draws. Two ways work:
+
+Turn the branch around: \`BEQ\` over a \`JMP side\`, since \`JMP\` reaches any address.
+
+Or tidy up: put one tooth into a subroutine and call it four times. Then the loop is short enough for \`BNE\` again.`,
+    starter: `; A square with 4 teeth on each side.
+
+    lda #1
+    sta PEN
+    ldx #4          ; 4 sides
+side:
+${gearSide}    dex
+    bne side        ; too far back!
+    brk
+`,
+    solution: `    lda #1
+    sta PEN
+    ldx #4
+side:
+${gearSide}    dex
+    beq done        ; the opposite test, jumping forward a little
+    jmp side        ; JMP reaches anywhere
+done:
+    brk
+`,
+    starterError: /range|reach/i,
+    reading: `${CH5}, "Relative Address Mode" (pp. 79–80)`,
+    lessonId: 'branches',
+  },
+  {
+    id: 'branch-by-hand',
+    lesson: 'Branches · Relative offsets',
+    title: 'A branch by hand',
+    learn: 'Work out a branch offset yourself: target minus the address of the next instruction.',
+    description: `The assembler normally turns \`BNE loop\` into two bytes: the opcode $D0 and an offset. The offset says how far to jump, counted from the instruction after the branch. Negative offsets, written in two's complement, jump backwards.
+
+This square loop has its branch written as raw bytes, but the offset is still $00. Work out the right offset and fix the \`.byte\` line.
+
+Count the bytes from \`loop\` to the end of the branch. \`LDA #\` takes 2 bytes, \`STA\` with an absolute address 3, and \`DEX\` 1.`,
+    starter: `    lda #1
+    sta PEN
+    ldx #4
+loop:
+    lda #50
+    sta FORWARD
+    lda #64
+    sta TURN
+    dex
+    .byte $d0, $00  ; BNE loop, but the offset is wrong
+    brk
+`,
+    solution: `    lda #1
+    sta PEN
+    ldx #4
+loop:
+    lda #50         ; 2 bytes
+    sta FORWARD     ; 3
+    lda #64         ; 2
+    sta TURN        ; 3
+    dex             ; 1
+    .byte $d0, $f3  ; BNE: 2 bytes. Back 11 + 2 = 13 bytes: -13 = $F3
+    brk
+`,
+    maxBytes: 24,
+    rules: [noBranchMnemonics],
+    reading: `${CH5}, "Relative Address Mode" (p. 79)`,
+    lessonId: 'branches',
+  },
+  {
+    id: 'follow-pointer',
+    lesson: 'Indirect · Pointers with (zp),Y',
+    title: 'Follow the pointer',
+    learn: 'Read data through a zero page pointer with LDA (ptr),Y, so one routine can work on any data.',
+    description: `The main program draws three shapes with one routine. Before each call, it stores the address of a shape in the zero page pointer \`shape\`: \`#<square\` is the low byte of the address, \`#>square\` the high byte.
+
+Write \`draw\`. It reads pairs of bytes (length, then turn) through the pointer, until it finds a length of 0.
+
+\`LDA (shape),Y\` reads the byte at the address in \`shape\` plus Y. Start with Y = 0 and increase it for every byte you read.`,
+    starter: `${SHAPES_MAIN}
+; Draws the shape that "shape" points to:
+; pairs of (length, turn), ending with a length of 0.
+draw:
+    ; your code here
+    rts
+${SHAPES_DATA}`,
+    solution: `${SHAPES_MAIN}
+draw:
+    ldy #0
+@next:
+    lda (shape),y   ; length
+    beq @done
+    sta FORWARD
+    iny
+    lda (shape),y   ; turn
+    sta TURN
+    iny
+    jmp @next
+@done:
+    rts
+${SHAPES_DATA}`,
+    rules: [usesMode('izy', 'LDA (pointer),Y')],
+    reading: `${CH5}, "Indirect, Indexed" (pp. 81–82)`,
+    lessonId: 'indirect',
+  },
+  {
+    id: 'vector',
+    lesson: 'Indirect · JMP through a vector',
+    title: 'Jump through a vector',
+    learn: 'Call a routine whose address is only known at run time, with JMP (vector).',
+    description: `\`plan\` lists the addresses of shape routines, two bytes each, low byte first. The main loop should call them one after the other.
+
+\`JSR\` needs a fixed address, so the trick is a vector: a two-byte variable with the address in it. Copy each address from the plan into \`vector\`, then \`JSR call\`. The routine \`call\` is a single \`JMP (vector)\`. It jumps to the address stored in \`vector\`, and the shape routine's \`RTS\` returns straight to your loop.
+
+A high byte of 0 ends the plan.`,
+    starter: `vector = $30        ; address of the routine to call: $30 low, $31 high
+posx   = $32
+
+main:
+    lda #1
+    sta PEN
+    lda #30
+    sta posx
+    ldx #0          ; X = offset into the plan
+next:
+    ; copy the next address from plan into vector
+    ; (stop if its high byte is 0)
+
+    lda posx        ; go to (posx, 140), facing up
+    sta X_LO
+    lda #140
+    sta Y_POS
+    lda #0
+    sta HEADING
+    ; call the routine through the vector
+
+    lda posx        ; next shape 60 pixels further right
+    clc
+    adc #60
+    sta posx
+    inx
+    inx
+    jmp next
+done:
+    brk
+
+; Jumps to the routine that "vector" points to.
+call:
+    ; your code here
+${VECTOR_ROUTINES}`,
+    solution: `vector = $30
+posx   = $32
+
+main:
+    lda #1
+    sta PEN
+    lda #30
+    sta posx
+    ldx #0
+next:
+    lda plan+1,x    ; high byte: 0 ends the plan
+    beq done
+    sta vector+1
+    lda plan,x      ; low byte
+    sta vector
+
+    lda posx
+    sta X_LO
+    lda #140
+    sta Y_POS
+    lda #0
+    sta HEADING
+    jsr call        ; returns here after the shape's RTS
+
+    lda posx
+    clc
+    adc #60
+    sta posx
+    inx
+    inx
+    jmp next
+done:
+    brk
+
+call:
+    jmp (vector)
+${VECTOR_ROUTINES}`,
+    rules: [usesMode('ind', 'JMP (vector)')],
+    reading: `${CH5}, "Jumps in Indirect Mode" (pp. 80–81)`,
+    lessonId: 'indirect',
   },
   {
     id: 'sandbox',

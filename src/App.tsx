@@ -10,6 +10,7 @@ import { IoPanel } from './ui/IoPanel'
 import { Screen } from './ui/Screen'
 import { ZeroPage } from './ui/ZeroPage'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
+import { findLesson, lessonUrl } from './lessons/lessons'
 
 type Speed = { label: string; ips: number } | { label: string; cyclesPerFrame: number }
 
@@ -262,6 +263,9 @@ export default function App() {
           <a className="nav-link" href="/exercises">
             All exercises
           </a>
+          <a className="nav-link" href="/lessons">
+            Lessons
+          </a>
         </nav>
         <label className="assembler-pick">
           <span className="muted">Assembler</span>
@@ -290,7 +294,7 @@ export default function App() {
             </h2>
             <Description text={ex.description} />
             <Constraints ex={ex} />
-            {ex.reading && <p className="reading">📖 Read more: {ex.reading}</p>}
+            <ReadMore ex={ex} />
             {ex.solution && (
               <details className="solution">
                 <summary>Show a solution</summary>
@@ -422,6 +426,23 @@ function Description({ text }: { text: string }) {
         </p>
       ))}
     </div>
+  )
+}
+
+function ReadMore({ ex }: { ex: Exercise }) {
+  const lesson = ex.lessonId ? findLesson(ex.lessonId) : undefined
+  if (!lesson && !ex.reading) return null
+  return (
+    <p className="reading">
+      📖 Read more:{' '}
+      {lesson && (
+        <>
+          <a href={lessonUrl(lesson.id)}>lesson “{lesson.title}”</a>
+          {ex.reading && <span className="muted"> · based on </span>}
+        </>
+      )}
+      {ex.reading}
+    </p>
   )
 }
 

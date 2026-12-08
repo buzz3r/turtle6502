@@ -14,7 +14,11 @@ npm run build
 
 - `/`: the editor. `/?exercise=<id>` opens a specific exercise.
 - `/exercises`: all exercises with what each one teaches and a preview of its
-  goal. A static host must serve `index.html` for this path too.
+  goal.
+- `/lessons` and `/lessons/<id>`: background reading with diagrams and small
+  experiments. An exercise's `lessonId` links it to its lesson.
+
+A static host must serve `index.html` for these paths too.
 
 ## Structure
 
@@ -25,6 +29,7 @@ npm run build
 | `src/asm/` | Built-in two-pass assembler with ca65-flavoured syntax (labels, `@local` labels, constants, `.byte/.word/.res/.asciiz/.org`, `<`/`>`). Used as a fallback and to compute exercise goals |
 | `src/machine/` | The Turtle Chip at `$D000`, the machine (RAM + CPU + chip) and drawing comparison |
 | `src/exercises/` | Exercises and the checker. Each exercise's goal is the drawing of its reference solution |
+| `src/lessons/` | Lessons (`lessons.ts`), their content components, the shift diagram and the bit playground |
 | `src/ui/` | Editor, screen, CPU/flags, Turtle Chip registers and zero page views |
 
 ## Assemblers
