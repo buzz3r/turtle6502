@@ -27,16 +27,11 @@ export interface Exercise {
   rules?: Rule[]
   /** Index into the speed list to preselect. */
   defaultSpeed?: number
-  /** Where to read more, e.g. a book chapter. */
-  reading?: string
   /** The lesson (see src/lessons) that explains this exercise's topic. */
   lessonId?: string
   /** The starter deliberately doesn't assemble; its error matches this. */
   starterError?: RegExp
 }
-
-const CH4 = 'Machine Language for Commodore Machines, chapter 4'
-const CH5 = 'Machine Language for Commodore Machines, chapter 5'
 
 const BRANCHES = ['BCC', 'BCS', 'BEQ', 'BMI', 'BNE', 'BPL', 'BVC', 'BVS', 'JMP']
 
@@ -596,7 +591,6 @@ signals:
     .byte 20, <-8, 20, <-8, 20, <-24
     .byte 6, <-8, 6, <-8, 6, 0
 `,
-    reading: `${CH4}, "Numbers: Signed and Unsigned" (p. 58), and chapter 3, "Signed Numbers" (p. 43)`,
   },
   {
     id: 'fence',
@@ -668,7 +662,6 @@ post:
     bcc post        ; carry clear: posx < 320
     brk
 `,
-    reading: `${CH4}, "Big Numbers", "Addition" and "Comparing Numbers" (pp. 58–61)`,
   },
   {
     id: 'shrink',
@@ -713,7 +706,6 @@ loop:
     brk
 `,
     rules: [uses('SEC'), avoids('CMP')],
-    reading: `${CH4}, "Subtraction" (pp. 60–61)`,
   },
   {
     id: 'doubling',
@@ -751,7 +743,6 @@ loop:
     brk
 `,
     rules: [uses('ASL'), avoids('CMP')],
-    reading: `${CH4}, "Left Shift: Multiplication by Two" (pp. 61–62)`,
     lessonId: 'shift-and-rotate',
   },
   {
@@ -826,7 +817,6 @@ short:
     brk
 `,
     rules: [uses('ROL')],
-    reading: `${CH4}, "Left Shift" and "Comments on Shift and Rotate" (pp. 61–65)`,
     lessonId: 'shift-and-rotate',
   },
   {
@@ -897,7 +887,6 @@ sides: .byte 30, 45, 60, 25, 50, 35, 40, 55, 0
 `,
     matchColor: true,
     rules: [uses('LSR')],
-    reading: `${CH4}, "Right Shift and Rotate: Dividing by Two" (pp. 63–64)`,
     lessonId: 'shift-and-rotate',
   },
   {
@@ -975,7 +964,6 @@ done:
 digits: .byte 4, 9, 6, 0, 8, 5, 2, $ff
 `,
     rules: [uses('ASL')],
-    reading: `${CH4}, "Multiplication" (pp. 62–63)`,
     lessonId: 'shift-and-rotate',
   },
   {
@@ -1023,7 +1011,6 @@ square:
     rts
 `,
     maxBytes: 40,
-    reading: `${CH4}, "Subroutines" (pp. 65–68)`,
   },
   {
     id: 'fan',
@@ -1099,7 +1086,6 @@ square:
     bne @loop
     rts
 `,
-    reading: `${CH4}, "Subroutines" (pp. 65–68)`,
   },
   {
     id: 'polygons',
@@ -1233,7 +1219,6 @@ length:   .byte 70
 angle:    .byte 85
 `,
     rules: [noImmediates],
-    reading: `${CH5}, "Immediate Mode" and "Absolute Mode" (pp. 74–76)`,
     lessonId: 'address-modes',
   },
   {
@@ -1284,7 +1269,6 @@ loop:
 `,
     maxCycles: 1360,
     rules: [uses('INC')],
-    reading: `${CH5}, "Zero-Page Mode" (pp. 76–77) and "Accumulator Mode" (p. 74)`,
     lessonId: 'address-modes',
   },
   {
@@ -1353,7 +1337,6 @@ shapes:
     .byte 6, 43, 25, 240, 150
     .byte 0
 `,
-    reading: `${CH5}, "Absolute, Indexed Mode" (pp. 77–78)`,
     lessonId: 'indexed',
   },
   {
@@ -1389,7 +1372,6 @@ done:
     brk
 `,
     starterError: /range|reach/i,
-    reading: `${CH5}, "Relative Address Mode" (pp. 79–80)`,
     lessonId: 'branches',
   },
   {
@@ -1428,7 +1410,6 @@ loop:
 `,
     maxBytes: 24,
     rules: [noBranchMnemonics],
-    reading: `${CH5}, "Relative Address Mode" (p. 79)`,
     lessonId: 'branches',
   },
   {
@@ -1464,7 +1445,6 @@ draw:
     rts
 ${SHAPES_DATA}`,
     rules: [usesMode('izy', 'LDA (pointer),Y')],
-    reading: `${CH5}, "Indirect, Indexed" (pp. 81–82)`,
     lessonId: 'indirect',
   },
   {
@@ -1550,7 +1530,6 @@ call:
     jmp (vector)
 ${VECTOR_ROUTINES}`,
     rules: [usesMode('ind', 'JMP (vector)')],
-    reading: `${CH5}, "Jumps in Indirect Mode" (pp. 80–81)`,
     lessonId: 'indirect',
   },
   {

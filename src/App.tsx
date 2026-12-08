@@ -435,17 +435,10 @@ function Description({ text }: { text: string }) {
 
 function ReadMore({ ex }: { ex: Exercise }) {
   const lesson = ex.lessonId ? findLesson(ex.lessonId) : undefined
-  if (!lesson && !ex.reading) return null
+  if (!lesson) return null
   return (
     <p className="reading">
-      📖 Read more:{' '}
-      {lesson && (
-        <>
-          <a href={lessonUrl(lesson.id)}>lesson “{lesson.title}”</a>
-          {ex.reading && <span className="muted"> · based on </span>}
-        </>
-      )}
-      {ex.reading}
+      📖 Read more: <a href={lessonUrl(lesson.id)}>{lesson.title}</a>
     </p>
   )
 }
