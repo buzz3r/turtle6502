@@ -307,6 +307,7 @@ Hint: \`PEN\` accepts any non-zero value to put the pen down. And how many units
   {
     id: 'far-right',
     lesson: '2.4 16-bit numbers',
+    lessonId: 'add-subtract',
     title: 'Beyond 255',
     learn: 'Split numbers above 255 into a low byte and a high byte.',
     description: `The screen is 320 pixels wide, but a byte only goes up to 255. So the turtle's X position has two registers: \`X_LO\` (low byte) and \`X_HI\` (high byte). Writing to them moves the turtle without drawing.
@@ -340,6 +341,7 @@ Hint: \`<300\` gives the low byte of 300 and \`>300\` gives the high byte. Can y
   {
     id: 'stairs',
     lesson: '2.3 Overflow and wraparound',
+    lessonId: 'signed-numbers',
     title: 'Turning left',
     learn: 'Bytes wrap around at 256, so adding 192 is the same as subtracting 64.',
     description: `\`TURN\` only turns right. But the heading is a single byte, so it wraps around: 255 + 1 = 0.
@@ -419,6 +421,7 @@ loop:
   {
     id: 'spiral',
     lesson: '2.1 Addition with ADC',
+    lessonId: 'add-subtract',
     title: 'Square spiral',
     learn: 'Add with CLC and ADC, and end a loop with CMP.',
     description: `Draw a spiral: sides of 10, 20, 30 … 150 pixels, with a right turn after each.
@@ -528,6 +531,7 @@ turns:   .byte 32, 64, 32, 64, 0
   {
     id: 'sos',
     lesson: 'Numbers · Signed bytes',
+    lessonId: 'signed-numbers',
     title: 'Morse code',
     learn: "Negative numbers in two's complement, the N flag and BMI.",
     description: `A byte is just 8 bits. Whether $F8 means 248 or −8 is up to you. In two's complement, bit 7 is the sign: $00–$7F are 0 to 127, and $80–$FF stand for −128 to −1.
@@ -595,6 +599,7 @@ signals:
   {
     id: 'fence',
     lesson: 'Numbers · Multi-byte numbers',
+    lessonId: 'add-subtract',
     title: 'A fence across the screen',
     learn: 'Add and compare 16-bit numbers by passing the carry from byte to byte.',
     description: `The screen is 320 pixels wide, so the position of a fence post needs two bytes. Add multi-byte numbers the way you add on paper: start with the low byte and let the carry flag take whatever doesn't fit over to the high byte.
@@ -666,6 +671,7 @@ post:
   {
     id: 'shrink',
     lesson: 'Arithmetic · Subtraction with SBC',
+    lessonId: 'add-subtract',
     title: 'Spiral inwards',
     learn: 'Subtract with SEC and SBC, and spot a borrow in the carry flag.',
     description: `\`SBC\` subtracts a value from A, and also subtracts 1 if the carry is clear. The carry works as an inverted "borrow", so set it with \`SEC\` before you subtract.
@@ -969,6 +975,7 @@ digits: .byte 4, 9, 6, 0, 8, 5, 2, $ff
   {
     id: 'squares',
     lesson: 'Subroutines · JSR and RTS',
+    lessonId: 'subroutines',
     title: 'Nested squares',
     learn: 'Write your own subroutine and call it with JSR and RTS.',
     description: `\`JSR square\` (jump to subroutine) pushes the return address onto the stack and jumps to \`square\`. \`RTS\` (return from subroutine) pulls that address off again and continues right after the \`JSR\`. So you can call a subroutine from anywhere, as often as you like.
@@ -1015,6 +1022,7 @@ square:
   {
     id: 'fan',
     lesson: 'Subroutines · Calls within calls',
+    lessonId: 'subroutines',
     title: 'A fan of squares',
     learn: 'Call subroutines from subroutines, and keep track of the registers they change.',
     description: `Subroutines can call other subroutines. Each \`JSR\` pushes one more return address, and each \`RTS\` pulls the most recent one, so the stack always knows the way back.
@@ -1090,6 +1098,7 @@ square:
   {
     id: 'polygons',
     lesson: '6.3 Passing parameters',
+    lessonId: 'subroutines',
     title: 'A polygon subroutine',
     learn: 'Pass parameters in registers and zero page, and write a tight inner loop.',
     description: `The main program is already written: it calls \`polygon\` three times with \`JSR\`. Write the subroutine.
