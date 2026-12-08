@@ -249,6 +249,7 @@ function parseSource(source: string, errors: AsmError[]): Stmt[] {
       // Any number of labels at the start of the line.
       for (let m; (m = text.match(/^(@?[A-Za-z_][A-Za-z0-9_]*):/)); ) {
         const name = m[1]
+        checkSymbolName(name)
         if (!name.startsWith('@')) scope = name
         else if (!scope) throw new LineError(`Local label '${name}' needs a global label before it`)
         stmts.push({ line, kind: 'label', name: qualify(name) })
@@ -260,6 +261,7 @@ function parseSource(source: string, errors: AsmError[]): Stmt[] {
       if ((m = text.match(/^\*\s*=\s*(.+)$/))) {
         stmts.push({ line, kind: 'org', expr: parseQualified(m[1], qualify) })
       } else if ((m = text.match(/^([A-Za-z_][A-Za-z0-9_]*)\s*=\s*(.+)$/))) {
+        checkSymbolName(m[1])
         stmts.push({ line, kind: 'const', name: m[1], expr: parseQualified(m[2], qualify) })
       } else if ((m = text.match(/^\.([A-Za-z]+)\b\s*(.*)$/))) {
         stmts.push(parseDirective(line, m[1].toLowerCase(), m[2], qualify))
@@ -278,11 +280,20 @@ function parseSource(source: string, errors: AsmError[]): Stmt[] {
   return stmts
 }
 
+/** A, X and Y name CPU registers, so ca65 doesn't allow them as symbols. */
+function checkSymbolName(name: string) {
+  if (/^[axy]$/i.test(name)) {
+    throw new LineError(`'${name}' is a register name and can't be used as a symbol`)
+  }
+}
+
 function parseQualified(src: string, qualify: (name: string) => string): Expr {
   const q = (e: Expr): Expr => {
     switch (e.kind) {
       case 'num': return e
-      case 'sym': return { kind: 'sym', name: qualify(e.name) }
+      case 'sym':
+        checkSymbolName(e.name)
+        return { kind: 'sym', name: qualify(e.name) }
       case 'unary': return { ...e, arg: q(e.arg) }
       case 'binary': return { ...e, left: q(e.left), right: q(e.right) }
     }

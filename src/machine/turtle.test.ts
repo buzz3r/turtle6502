@@ -3,7 +3,7 @@ import { runProgram } from '../exercises/check'
 import { compareDrawings } from './compare'
 import { CYCLES_PER_FRAME, TurtleChip } from './turtle'
 
-const REG = { FORWARD: 0x00, BACK: 0x01, TURN: 0x02, PEN: 0x03, X_LO: 0x05, X_HI: 0x06, Y: 0x07, HEADING: 0x08, STATUS: 0x09, KEY: 0x10, FRAME: 0x12 }
+const REG = { FORWARD: 0x00, BACK: 0x01, TURN: 0x02, PEN: 0x03, X_LO: 0x05, X_HI: 0x06, Y_POS: 0x07, HEADING: 0x08, STATUS: 0x09, KEY: 0x10, FRAME: 0x12 }
 
 describe('TurtleChip', () => {
   it('starts in the middle, facing up, pen up', () => {

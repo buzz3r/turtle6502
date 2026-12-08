@@ -153,7 +153,7 @@ Hint: \`PEN\` accepts any non-zero value to put the pen down. And how many units
     title: 'Beyond 255',
     description: `The screen is 320 pixels wide, but a byte only goes up to 255. So the turtle's X position has two registers: \`X_LO\` (low byte) and \`X_HI\` (high byte). Writing to them moves the turtle without drawing.
 
-Move the turtle to X = 300, Y = 20, turn it to face down (\`HEADING\` 128) and draw a line 150 pixels long.
+Move the turtle to X = 300, Y = 20 (register \`Y_POS\`), turn it to face down (\`HEADING\` 128) and draw a line 150 pixels long.
 
 Hint: \`<300\` gives the low byte of 300 and \`>300\` gives the high byte. Can you also work them out by hand?`,
     starter: `    ; set X to 300 (two bytes!), Y to 20, heading down
@@ -169,7 +169,7 @@ Hint: \`<300\` gives the low byte of 300 and \`>300\` gives the high byte. Can y
     lda #>300
     sta X_HI
     lda #20
-    sta Y
+    sta Y_POS
     lda #128
     sta HEADING
     lda #1
@@ -380,7 +380,7 @@ main:
     lda #40          ; triangle
     sta X_LO
     lda #150
-    sta Y
+    sta Y_POS
     ldx #3
     ldy #85
     jsr polygon
@@ -418,7 +418,7 @@ main:
     lda #40
     sta X_LO
     lda #150
-    sta Y
+    sta Y_POS
     ldx #3
     ldy #85
     jsr polygon

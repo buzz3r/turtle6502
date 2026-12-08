@@ -15,17 +15,37 @@ npm run build
 | Path | What |
 |---|---|
 | `src/emu/` | Opcode table, disassembler and a cycle-counting NMOS 6502 |
-| `src/asm/` | Two-pass assembler with ca65-flavoured syntax (labels, `@local` labels, constants, `.byte/.word/.res/.asciiz/.org`, `<`/`>`) |
+| `src/cc65/` | The real cc65 assembler and linker (ca65 + ld65, V2.19) compiled to WebAssembly, the linker config `turtle.cfg`, and the code that runs them |
+| `src/asm/` | Built-in two-pass assembler with ca65-flavoured syntax (labels, `@local` labels, constants, `.byte/.word/.res/.asciiz/.org`, `<`/`>`). Used as a fallback and to compute exercise goals |
 | `src/machine/` | The Turtle Chip at `$D000`, the machine (RAM + CPU + chip) and drawing comparison |
 | `src/exercises/` | Exercises and the checker. Each exercise's goal is the drawing of its reference solution |
 | `src/ui/` | Editor, screen, CPU/flags, Turtle Chip registers and zero page views |
 
+## Assemblers
+
+The app assembles with **ca65 + ld65** by default; the header lets you switch
+to the built-in assembler. Turtle Chip registers are passed to ca65 with `-D`,
+so programs don't need an `.include`. ld65 links with `src/cc65/turtle.cfg` and
+writes a debug file, which provides the line numbers for the editor.
+
+The WebAssembly files are committed. To rebuild them (needs Docker):
+
+```sh
+scripts/build-cc65.sh
+```
+
+It clones cc65 V2.19 into `.cc65-src` and compiles it with the
+`emscripten/emsdk` image. The tests run the real ca65 too, and check that it
+produces the same bytes as the built-in assembler for every exercise.
+
 ## Machine
 
-- Programs load at `$0600`. Execution starts at the first instruction.
+- Programs load at `$0600`. With ca65, execution starts at the beginning of
+  the `CODE` segment (`$0600`); the built-in assembler starts at the first
+  instruction.
 - `BRK`, or an `RTS` from the top level, stops the machine.
 - Turtle Chip registers (`FORWARD`, `TURN`, `PEN`, `COLOR`, `X_LO`, `X_HI`,
-  `Y`, `HEADING`, `STATUS`, `KEY`, `RANDOM`, `FRAME`) and `KEY_UP/DOWN/LEFT/RIGHT`
+  `Y_POS`, `HEADING`, `STATUS`, `KEY`, `RANDOM`, `FRAME`) and `KEY_UP/DOWN/LEFT/RIGHT`
   are predefined symbols.
 - 256 heading units make a full circle; 0 is up, 64 is right.
 

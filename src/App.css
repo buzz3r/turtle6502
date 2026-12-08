@@ -104,8 +104,14 @@ nav {
 nav select {
   min-width: 280px;
 }
-.progress {
+.assembler-pick {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+}
+.progress {
   color: var(--muted);
 }
 
@@ -311,6 +317,10 @@ main {
 }
 .asm-status.has-errors {
   color: var(--bad);
+}
+.asm-warning {
+  color: var(--accent);
+  margin-bottom: 4px;
 }
 .asm-status ul {
   margin: 0;

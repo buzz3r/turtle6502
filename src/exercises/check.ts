@@ -16,9 +16,13 @@ export interface RunResult {
   finished: boolean
 }
 
-/** Assemble and run a program headlessly, up to a cycle limit. */
+/** Assemble (with the built-in assembler) and run a program headlessly. */
 export function runProgram(source: string, cycleLimit = CHECK_CYCLE_LIMIT): RunResult {
-  const program = assembleProgram(source)
+  return runAssembled(assembleProgram(source), cycleLimit)
+}
+
+/** Run an assembled program headlessly, up to a cycle limit. */
+export function runAssembled(program: AsmResult, cycleLimit = CHECK_CYCLE_LIMIT): RunResult {
   const machine = new Machine()
   machine.load(program)
   if (program.ok) machine.runCycles(cycleLimit)
@@ -48,10 +52,16 @@ export interface CheckResult {
   items: CheckItem[]
 }
 
+/** Check source code, assembled with the built-in assembler. */
 export function checkExercise(ex: Exercise, source: string): CheckResult {
+  return checkProgram(ex, assembleProgram(source))
+}
+
+/** Check an assembled program, whichever assembler produced it. */
+export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
   const items: CheckItem[] = []
   const done = () => ({ passed: items.every((i) => i.ok), items })
-  const { program, machine, finished } = runProgram(source)
+  const { program, machine, finished } = runAssembled(assembled)
 
   if (!program.ok) {
     items.push({ ok: false, text: `The program has ${program.errors.length} assembler error(s).` })

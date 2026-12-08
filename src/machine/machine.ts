@@ -103,6 +103,11 @@ export class Machine implements Bus {
     return true
   }
 
+  /** The program currently loaded. */
+  get loadedProgram(): AsmResult | null {
+    return this.program
+  }
+
   /** The source line of the instruction at the current PC, if known. */
   get currentLine(): number | undefined {
     return this.program?.addrToLine.get(this.cpu.pc)

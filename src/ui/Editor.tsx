@@ -56,7 +56,7 @@ export function Editor({ value, onChange, currentLine, errors }: Props) {
       </div>
       <div className="code">
         <div className="code-layer" style={shift} aria-hidden>
-          {errors.map((e) => (
+          {errors.filter((e) => e.line > 0).map((e) => (
             <div key={`e${e.line}`} className="line-mark error" style={{ top: PAD + (e.line - 1) * LINE_H }} />
           ))}
           {currentLine && <div className="line-mark current" style={{ top: PAD + (currentLine - 1) * LINE_H }} />}

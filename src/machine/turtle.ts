@@ -21,7 +21,7 @@ export const REGISTERS: RegisterInfo[] = [
   { name: 'COLOR', offset: 0x04, write: 'pen color 0–15', read: 'pen color' },
   { name: 'X_LO', offset: 0x05, write: 'set X, low byte', read: 'X, low byte' },
   { name: 'X_HI', offset: 0x06, write: 'set X, high byte', read: 'X, high byte' },
-  { name: 'Y', offset: 0x07, write: 'set Y', read: 'Y' },
+  { name: 'Y_POS', offset: 0x07, write: 'set Y', read: 'Y' },
   { name: 'HEADING', offset: 0x08, write: 'set direction (0 = up, 64 = right)', read: 'direction' },
   { name: 'STATUS', offset: 0x09, write: '–', read: 'bit 7: at edge, bit 6: pen down' },
   { name: 'KEY', offset: 0x10, write: '–', read: 'last key pressed (cleared by reading)' },
@@ -103,7 +103,7 @@ export class TurtleChip {
       case R.COLOR: return this.color
       case R.X_LO: return x & 0xff
       case R.X_HI: return x >> 8
-      case R.Y: return Math.round(this.y)
+      case R.Y_POS: return Math.round(this.y)
       case R.HEADING: return this.heading
       case R.STATUS: return (this.atEdge ? 0x80 : 0) | (this.penDown ? 0x40 : 0)
       case R.KEY: return this.key
@@ -123,7 +123,7 @@ export class TurtleChip {
       case R.COLOR: this.color = v & 0x0f; break
       case R.X_LO: this.x = clamp((Math.round(this.x) & 0xff00) | v, SCREEN_W - 1); break
       case R.X_HI: this.x = clamp((v << 8) | (Math.round(this.x) & 0xff), SCREEN_W - 1); break
-      case R.Y: this.y = clamp(v, SCREEN_H - 1); break
+      case R.Y_POS: this.y = clamp(v, SCREEN_H - 1); break
       case R.HEADING: this.heading = v; break
     }
   }
