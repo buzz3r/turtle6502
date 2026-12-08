@@ -20,6 +20,20 @@ npm run build
 
 A static host must serve `index.html` for these paths too.
 
+## Publishing
+
+Every push to `main` runs `.github/workflows/pages.yml`: it tests, builds the
+site for `/<repo>/` and deploys it to GitHub Pages. GitHub Pages serves
+`404.html`, a copy of `index.html`, for `/exercises` and the lesson pages.
+
+## Credits
+
+- [cc65](https://github.com/cc65/cc65) provides the assembler and linker
+  (zlib license, see `src/cc65/wasm/LICENSE`).
+- The lessons follow the structure of Jim Butterfield's *Machine Language for
+  Commodore Machines*. Their text, examples and graphics are our own; the book
+  is not included.
+
 ## Structure
 
 | Path | What |

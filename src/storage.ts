@@ -1,3 +1,5 @@
+import { url } from './paths'
+
 export const STORAGE = {
   exercise: 'turtle6502.exercise',
   sources: 'turtle6502.sources',
@@ -14,4 +16,4 @@ export function loadJson<T>(key: string, fallback: T): T {
 }
 
 /** Link to the editor with an exercise loaded. */
-export const exerciseUrl = (id: string) => `/?exercise=${encodeURIComponent(id)}`
+export const exerciseUrl = (id: string) => url(`?exercise=${encodeURIComponent(id)}`)

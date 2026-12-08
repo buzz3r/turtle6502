@@ -1,4 +1,5 @@
 import type { ComponentType } from 'react'
+import { url } from '../paths'
 import { AddressModes } from './AddressModes'
 import { Branches } from './Branches'
 import { Indexed } from './Indexed'
@@ -65,6 +66,6 @@ export const LESSONS: Lesson[] = [
   },
 ]
 
-export const lessonUrl = (id: string) => `/lessons/${encodeURIComponent(id)}`
+export const lessonUrl = (id: string) => url(`lessons/${encodeURIComponent(id)}`)
 
 export const findLesson = (id: string) => LESSONS.find((l) => l.id === id)

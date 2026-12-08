@@ -10,6 +10,7 @@ import { IoPanel } from './ui/IoPanel'
 import { Screen } from './ui/Screen'
 import { ZeroPage } from './ui/ZeroPage'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
+import { url } from './paths'
 import { findLesson, lessonUrl } from './lessons/lessons'
 
 type Speed = { label: string; ips: number } | { label: string; cyclesPerFrame: number }
@@ -260,10 +261,10 @@ export default function App() {
           <button onClick={() => goTo(exIndex + 1)} disabled={exIndex === EXERCISES.length - 1} aria-label="Next exercise">
             →
           </button>
-          <a className="nav-link" href="/exercises">
+          <a className="nav-link" href={url('exercises')}>
             All exercises
           </a>
-          <a className="nav-link" href="/lessons">
+          <a className="nav-link" href={url('lessons')}>
             Lessons
           </a>
         </nav>

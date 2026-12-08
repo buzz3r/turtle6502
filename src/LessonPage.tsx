@@ -2,6 +2,7 @@ import { EXERCISES } from './exercises/exercises'
 import { findLesson } from './lessons/lessons'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
 import { PageHeader } from './ui/PageHeader'
+import { url } from './paths'
 
 /** /lessons/<id>: one lesson, followed by the exercises that practise it. */
 export default function LessonPage({ id }: { id: string }) {
@@ -13,7 +14,7 @@ export default function LessonPage({ id }: { id: string }) {
         <main className="lesson-page">
           <h1>Lesson not found</h1>
           <p>
-            There's no lesson called “{id}”. <a href="/lessons">See all lessons</a>.
+            There's no lesson called “{id}”. <a href={url('lessons')}>See all lessons</a>.
           </p>
         </main>
       </div>
@@ -28,7 +29,7 @@ export default function LessonPage({ id }: { id: string }) {
     <div className="app">
       <PageHeader active="/lessons" />
       <main className="lesson-page">
-        <a className="back-link" href="/lessons">
+        <a className="back-link" href={url('lessons')}>
           ← All lessons
         </a>
         <div className="lesson">{lesson.topic}</div>

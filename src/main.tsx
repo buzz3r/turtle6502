@@ -4,6 +4,7 @@ import App from './App'
 import ExercisesPage from './ExercisesPage'
 import LessonPage from './LessonPage'
 import LessonsPage from './LessonsPage'
+import { currentRoute } from './paths'
 import './App.css'
 
 /** Pick the page from the path. Every other path shows the editor. */
@@ -15,6 +16,4 @@ function route(path: string): ReactNode {
   return <App />
 }
 
-createRoot(document.getElementById('root')!).render(
-  <StrictMode>{route(location.pathname.replace(/\/+$/, '') || '/')}</StrictMode>,
-)
+createRoot(document.getElementById('root')!).render(<StrictMode>{route(currentRoute())}</StrictMode>)
