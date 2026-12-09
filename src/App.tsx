@@ -7,6 +7,8 @@ import { CYCLES_PER_FRAME } from './machine/turtle'
 import { CpuPanel } from './ui/CpuPanel'
 import { Editor } from './ui/Editor'
 import { IoPanel } from './ui/IoPanel'
+import { mnemonicOf } from './emu/mnemonics'
+import { InstructionTip } from './ui/InstructionTip'
 import { Screen } from './ui/Screen'
 import { SidePanel } from './ui/SidePanel'
 import { ZeroPage } from './ui/ZeroPage'
@@ -419,9 +421,18 @@ function Description({ text }: { text: string }) {
     <div className="description">
       {text.split(/\n\s*\n/).map((para, i) => (
         <p key={i}>
-          {para.split(/(`[^`]+`)/).map((part, j) =>
-            part.startsWith('`') ? <code key={j}>{part.slice(1, -1)}</code> : part,
-          )}
+          {para.split(/(`[^`]+`)/).map((part, j) => {
+            if (!part.startsWith('`')) return part
+            const snippet = part.slice(1, -1)
+            const mnemonic = mnemonicOf(snippet)
+            return mnemonic ? (
+              <InstructionTip key={j} mnemonic={mnemonic}>
+                {snippet}
+              </InstructionTip>
+            ) : (
+              <code key={j}>{snippet}</code>
+            )
+          })}
         </p>
       ))}
     </div>
