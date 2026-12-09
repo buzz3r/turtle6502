@@ -295,7 +295,8 @@ export default function App() {
             <Constraints ex={ex} />
             <ReadMore ex={ex} />
             {ex.solution && (
-              <details className="solution">
+              // Keyed by exercise, so a solution opened in one exercise starts hidden in the next.
+              <details className="solution" key={ex.id}>
                 <summary>Show a solution</summary>
                 <pre>{ex.solution}</pre>
               </details>
