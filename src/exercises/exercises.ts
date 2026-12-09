@@ -613,13 +613,13 @@ signals:
     lessonId: 'add-subtract',
     title: 'A fence across the screen',
     learn: 'Add and compare 16-bit numbers by passing the carry from byte to byte.',
-    description: `The screen is 320 pixels wide, so the position of a fence post needs two bytes. Add multi-byte numbers the way you add on paper: start with the low byte and let the carry flag take whatever doesn't fit over to the high byte.
+    description: `Draw a fence of posts across the screen, one every 36 pixels. Start at X = 16 and stop as soon as the next position would be 320 or more, the right edge of the screen. That gives 9 posts, at X = 16, 52, 88 … 304.
 
-\`CLC\` before the first \`ADC\`. On the high byte, \`ADC #0\` adds just the carry.
+The starter already draws the first post. Add 36 to the position after each post, and loop back to \`post\` while the position is still below 320.
 
-To compare two-byte numbers, subtract them with \`SEC\` and \`SBC\`, low byte first, and ignore the result. Only the carry matters: it ends up clear if the first number was smaller.
+The screen is 320 pixels wide, so the position needs two bytes. Add multi-byte numbers the way you add on paper: start with the low byte and let the carry flag take whatever doesn't fit over to the high byte. \`CLC\` before the first \`ADC\`. On the high byte, \`ADC #0\` adds just the carry.
 
-Draw a post every 36 pixels while the position is below 320.`,
+To compare two-byte numbers, subtract them with \`SEC\` and \`SBC\`, low byte first, and ignore the result. Only the carry matters: it ends up clear if the first number was smaller.`,
     starter: `posx = $10          ; 16-bit position: posx (low), posx+1 (high)
 
     lda #1
