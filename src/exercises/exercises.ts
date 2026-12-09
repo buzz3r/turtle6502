@@ -534,11 +534,19 @@ turns:   .byte 32, 64, 32, 64, 0
     lessonId: 'signed-numbers',
     title: 'Morse code',
     learn: "Negative numbers in two's complement, the N flag and BMI.",
-    description: `A byte is just 8 bits. Whether $F8 means 248 or −8 is up to you. In two's complement, bit 7 is the sign: $00–$7F are 0 to 127, and $80–$FF stand for −128 to −1.
+    description: `Draw SOS in Morse code along one line: three short marks, three long marks, three short marks, with gaps between them.
 
-The table spells SOS in Morse code. Positive values are marks to draw, negative values are gaps, and 0 ends the message. ca65 won't put a negative number in a byte by itself. \`<-8\` asks for the low byte of −8, which is its two's complement form, $F8.
+The table \`signals\` holds the whole message, and the starter already reads it one byte at a time until it reaches 0. Your job is to finish the loop, so that each value moves the turtle forward:
 
-A load copies bit 7 of the value into the N flag, so \`BMI\` (branch if minus) jumps for negative values. To turn −8 into 8, negate it: flip all bits with \`EOR #$FF\`, then add 1. For a gap, raise the pen by storing 0 in \`PEN\`.`,
+A positive value is a mark. Put the pen down and go forward that many pixels.
+
+A negative value is a gap. Lift the pen and go forward the same distance without the minus sign: −8 means 8 pixels with the pen up.
+
+How do you tell them apart? A byte is just 8 bits, and whether $F8 means 248 or −8 is up to you. In two's complement, bit 7 is the sign: $00–$7F are 0 to 127, and $80–$FF stand for −128 to −1. A load copies bit 7 into the N flag, so \`BMI\` (branch if minus) jumps for negative values.
+
+To turn −8 into 8, negate it: flip all bits with \`EOR #$FF\`, then \`CLC\` and \`ADC #1\`. Any value other than 0 in \`PEN\` puts the pen down, and storing 0 lifts it. Y is 0 the whole time, so \`STY PEN\` is a quick way to lift it.
+
+ca65 won't put a negative number in a byte by itself, so the table writes \`<-8\`: the low byte of −8, which is its two's complement form, $F8.`,
     starter: `    lda #64
     sta X_LO
     lda #100
@@ -550,11 +558,14 @@ A load copies bit 7 of the value into the N flag, so \`BMI\` (branch if minus) j
 next:
     lda signals,x
     beq done        ; 0 = end of message
-    ; negative? jump to a gap
-    ; positive: pen down and draw
+    ; negative? branch to a gap
+    ; positive: pen down, go forward A pixels
 
     inx
     jmp next
+
+    ; gap: pen up, negate A, go forward A pixels, then continue with the next byte
+
 done:
     brk
 
