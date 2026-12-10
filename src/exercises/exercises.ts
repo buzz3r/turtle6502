@@ -975,11 +975,17 @@ sides: .byte 30, 45, 60, 25, 50, 35, 40, 55, 0
     lesson: 'Arithmetic · Multiplication',
     title: 'Times ten',
     learn: 'Multiply by ten without a multiply instruction: shifts plus one addition.',
-    description: `There's no multiply instruction, but shifts and additions get you there. Ten is 2 × (4 + 1). So double the number twice (×4), add the original (×5), and double once more (×10). Store a copy of the original before you start shifting.
+    description: `Draw the digits from the table as a bar chart, each bar ten times its digit tall. The table ends with $FF, because 0 is a valid digit. The digits 4, 9, 6, 0, 8, 5, 2 give bars of 40, 90, 60, 0, 80, 50 and 20 pixels.
 
-That's how a program turns typed digits into a number: for 2, 1, 7 it computes (2 × 10 + 1) × 10 + 7 = 217.
+The starter already does the rest: it moves to the bottom of each bar, 40 pixels apart, loads the next digit into A, stops at $FF, and draws A pixels upwards with \`STA FORWARD\`. Your job is the line \`; multiply A by ten\`: turn the digit in A into ten times the digit, still in A.
 
-Draw the digits from the table as a bar chart, each bar ten times its digit tall. The table ends with $FF, because 0 is a valid digit.`,
+The 6502 has no multiply instruction, but it can double: \`ASL A\` shifts all bits one place left, which multiplies by 2. Ten isn't a power of two, but it's 2 × 5, and 5 is 4 + 1. So multiply in four steps:
+
+First store a copy of the digit in \`digit\`, because the shifts are about to change A. Then \`ASL A\` twice to get 4 × the digit. Add the copy with \`CLC\` and \`ADC digit\` to get 5 × the digit. One more \`ASL A\` doubles that to 10 ×.
+
+For the digit 9: 9 → 18 → 36 → 36 + 9 = 45 → 90.
+
+Multiplying by ten comes up whenever a program reads a number one digit at a time. For the digits 2, 1, 7 it computes (2 × 10 + 1) × 10 + 7 = 217.`,
     starter: `digit = $10
 barx  = $11
 
