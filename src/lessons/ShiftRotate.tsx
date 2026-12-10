@@ -146,6 +146,130 @@ export function ShiftRotate() {
         pairs and an addition that carries into the high byte.
       </p>
 
+      <h2>Times ten with 16 bits</h2>
+      <p>
+        Here is that step for a 16-bit number <code>num</code>, low byte first in memory. The recipe is the same as for
+        A: keep the original, double twice, add the original, double once more. Only each operation now covers two
+        bytes. Every doubling is an <code>ASL</code> on the low byte followed by a <code>ROL</code> on the high byte,
+        and the addition goes low byte first, with the carry passing on to the high byte:
+      </p>
+      <CodeBlock>{`
+; num = num * 10. num and orig are 16 bits: low byte, then high byte.
+    lda num         ; keep the original
+    sta orig
+    lda num+1
+    sta orig+1
+
+    asl num         ; x 2
+    rol num+1
+    asl num         ; x 4
+    rol num+1
+
+    clc             ; x 5: add the original
+    lda num
+    adc orig
+    sta num
+    lda num+1
+    adc orig+1      ; plus the carry from the low byte
+    sta num+1
+
+    asl num         ; x 10
+    rol num+1
+`}</CodeBlock>
+      <p>
+        Then the new digit goes in. It's a single byte, so the high byte only needs the carry, which{' '}
+        <code>ADC #0</code> adds:
+      </p>
+      <CodeBlock>{`
+    clc             ; num = num + digit
+    lda num
+    adc digit
+    sta num
+    lda num+1
+    adc #0          ; just the carry
+    sta num+1
+`}</CodeBlock>
+      <p>
+        Follow the typed 8 arriving after 35. Nothing reaches the high byte until the last doubling. There, bit 7 of
+        $AF falls out of the low byte, and <code>ROL</code> catches it as bit 0 of the high byte:
+      </p>
+      <table className="calc-table">
+        <thead>
+          <tr>
+            <th>Step</th>
+            <th>High byte</th>
+            <th>Low byte</th>
+            <th>num</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>start</td>
+            <td>
+              <code>$00</code>
+            </td>
+            <td>
+              <code>$23</code>
+            </td>
+            <td>35</td>
+          </tr>
+          <tr>
+            <td>× 2</td>
+            <td>
+              <code>$00</code>
+            </td>
+            <td>
+              <code>$46</code>
+            </td>
+            <td>70</td>
+          </tr>
+          <tr>
+            <td>× 4</td>
+            <td>
+              <code>$00</code>
+            </td>
+            <td>
+              <code>$8C</code>
+            </td>
+            <td>140</td>
+          </tr>
+          <tr>
+            <td>+ original: × 5</td>
+            <td>
+              <code>$00</code>
+            </td>
+            <td>
+              <code>$AF</code>
+            </td>
+            <td>175</td>
+          </tr>
+          <tr>
+            <td>× 10</td>
+            <td>
+              <code>$01</code>
+            </td>
+            <td>
+              <code>$5E</code>
+            </td>
+            <td>350, the carry moved into the high byte</td>
+          </tr>
+          <tr>
+            <td>+ digit 8</td>
+            <td>
+              <code>$01</code>
+            </td>
+            <td>
+              <code>$66</code>
+            </td>
+            <td>358</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        If the carry is set after any <code>ROL</code> or <code>ADC</code> on the high byte, the number has outgrown 16
+        bits: anything above 65,535 needs a third byte.
+      </p>
+
       <h2>Moving to the right halves a number</h2>
       <p>
         The other direction divides by two. <code>LSR</code> (logical shift right) moves every bit one place to the
