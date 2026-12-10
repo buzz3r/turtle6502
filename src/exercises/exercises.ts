@@ -763,6 +763,70 @@ loop:
     lessonId: 'shift-and-rotate',
   },
   {
+    id: 'doubling-16',
+    lesson: 'Arithmetic · Doubling 16-bit numbers',
+    title: 'Doubling past 255',
+    learn: 'Double a 16-bit number: ASL the low byte, then ROL the high byte to catch the carry.',
+    description: `Draw 6 fence posts at X = 9, 18, 36, 72, 144 and 288. Each post is twice as far from the left edge as the one before. The starter already draws a post at \`posx\` and counts the posts in X. All that's missing is doubling \`posx\` after each post.
+
+The last post is beyond 255, so \`posx\` needs two bytes. \`ASL posx\` doubles the low byte, but its bit 7 falls out into the carry. \`ROL posx+1\` (rotate left) doubles the high byte and takes that carry in at bit 0, so the bit moves over to the high byte instead of getting lost.
+
+Try it with only \`ASL posx\` first: 144 doubled is 288, which is $0120. The low byte keeps $20, and the last post lands at 32.`,
+    starter: `posx = $10          ; 16-bit position: posx (low), posx+1 (high)
+
+    lda #1
+    sta PEN
+    lda #9          ; posx = 9
+    sta posx
+    lda #0
+    sta posx+1
+    ldx #6          ; 6 posts
+post:
+    lda posx        ; jump to (posx, 150)
+    sta X_LO
+    lda posx+1
+    sta X_HI
+    lda #150
+    sta Y_POS
+    lda #60
+    sta FORWARD     ; draw one post
+
+    ; double posx, both bytes
+
+    dex
+    bne post
+    brk
+`,
+    solution: `posx = $10
+
+    lda #1
+    sta PEN
+    lda #9
+    sta posx
+    lda #0
+    sta posx+1
+    ldx #6
+post:
+    lda posx
+    sta X_LO
+    lda posx+1
+    sta X_HI
+    lda #150
+    sta Y_POS
+    lda #60
+    sta FORWARD
+
+    asl posx        ; low byte: bit 7 goes into the carry
+    rol posx+1      ; high byte: the carry comes in at bit 0
+
+    dex
+    bne post
+    brk
+`,
+    rules: [uses('ROL')],
+    lessonId: 'shift-and-rotate',
+  },
+  {
     id: 'barcode',
     lesson: 'Arithmetic · Rotate with ROL',
     title: 'A 16-bit barcode',

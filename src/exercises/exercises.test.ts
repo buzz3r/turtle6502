@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assembleProgram, checkExercise, goalSegments } from './check'
+import { assembleProgram, checkExercise, goalSegments, runProgram } from './check'
 import { EXERCISES } from './exercises'
 import { findLesson } from '../lessons/lessons'
 
@@ -64,6 +64,16 @@ describe('exercises', () => {
     const failed = checkExercise(ex, reloading).items.filter((i) => !i.ok)
     expect(failed.map((i) => i.text)).toEqual([expect.stringMatching(/Cycles: \d+ \(limit 280\)/)])
     expect(checkExercise(ex, keepsRegisters).passed).toBe(true)
+  })
+
+  it('doubling-16: posts at 9 … 288, and only shifting the low byte puts the last one at 32', () => {
+    const ex = EXERCISES.find((e) => e.id === 'doubling-16')!
+    const postsAt = (source: string) => runProgram(source).machine.turtle.segments.map((s) => s.x1)
+    expect(postsAt(ex.solution!)).toEqual([9, 18, 36, 72, 144, 288])
+
+    const lowByteOnly = ex.solution!.replace(/\n\s*rol posx\+1.*/, '')
+    expect(postsAt(lowByteOnly)).toEqual([9, 18, 36, 72, 144, 32])
+    expect(checkExercise(ex, lowByteOnly).passed).toBe(false)
   })
 
   it('reports byte limits', () => {
