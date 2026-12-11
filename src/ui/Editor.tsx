@@ -10,10 +10,12 @@ interface Props {
   onChange: (value: string) => void
   /** 1-based line of the instruction about to run. */
   currentLine?: number
+  /** Set while an interrupt handler runs: the current line is marked with it. */
+  handler?: 'IRQ' | 'NMI' | null
   errors: AsmError[]
 }
 
-export function Editor({ value, onChange, currentLine, errors }: Props) {
+export function Editor({ value, onChange, currentLine, handler, errors }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   const [scroll, setScroll] = useState({ top: 0, left: 0 })
   const lines = value.split('\n')
@@ -46,10 +48,10 @@ export function Editor({ value, onChange, currentLine, errors }: Props) {
           {lines.map((_, i) => (
             <div
               key={i}
-              className={`gutter-line${errorByLine.has(i + 1) ? ' has-error' : ''}${currentLine === i + 1 ? ' is-current' : ''}`}
+              className={`gutter-line${errorByLine.has(i + 1) ? ' has-error' : ''}${currentLine === i + 1 ? ' is-current' : ''}${currentLine === i + 1 && handler ? ' in-handler' : ''}`}
               title={errorByLine.get(i + 1)}
             >
-              {currentLine === i + 1 ? '▶' : i + 1}
+              {currentLine === i + 1 ? (handler ?? '▶') : i + 1}
             </div>
           ))}
         </div>
@@ -59,7 +61,12 @@ export function Editor({ value, onChange, currentLine, errors }: Props) {
           {errors.filter((e) => e.line > 0).map((e) => (
             <div key={`e${e.line}`} className="line-mark error" style={{ top: PAD + (e.line - 1) * LINE_H }} />
           ))}
-          {currentLine && <div className="line-mark current" style={{ top: PAD + (currentLine - 1) * LINE_H }} />}
+          {currentLine && (
+            <div
+              className={`line-mark current${handler ? ' in-handler' : ''}`}
+              style={{ top: PAD + (currentLine - 1) * LINE_H }}
+            />
+          )}
           <pre className="code-text">
             {lines.map((l, i) => (
               <div key={i}>{l ? highlightLine(l) : ' '}</div>

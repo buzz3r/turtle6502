@@ -202,6 +202,18 @@ nmi:
     expect(m.cpu.flag(0x04)).toBe(true) // still masked for IRQs
   })
 
+  it('know when a handler is running, and leave it at RTI', () => {
+    const program = assembleProgram(`${setup('IRQ_FRAME')}\nidle: jmp idle\n${counter}`)
+    const m = new Machine()
+    m.load(program)
+    while (!m.inHandler) m.step()
+    expect(m.inHandler).toBe('IRQ')
+    expect(m.cpu.pc).toBe(program.symbols.get('handler'))
+    while (m.inHandler) m.step()
+    expect(m.cpu.pc).toBe(program.symbols.get('idle'))
+    expect(m.handlers).toEqual([])
+  })
+
   it('reads IRQ_FLAGS as $D014', () => {
     expect(IO_BASE + FLAGS).toBe(0xd014)
   })

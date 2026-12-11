@@ -9,6 +9,10 @@ export const RETURN_TRAP = 0xfff0
 
 export type HaltReason = 'brk' | 'rts' | 'illegal'
 
+export type InterruptKind = 'IRQ' | 'NMI'
+
+const RTI = 0x40
+
 export interface Halt {
   reason: HaltReason
   message: string
@@ -28,6 +32,8 @@ export class Machine implements Bus {
   instructions = 0
   /** Interrupts taken (IRQ and NMI) since reset. */
   interrupts = 0
+  /** The handlers currently running, innermost last. RTI leaves the innermost. */
+  readonly handlers: InterruptKind[] = []
   /** An NMI waits to be taken before the next instruction. */
   private nmiPending = false
   /** Set to 1 when a zero page byte is written; the UI clears it. */
@@ -46,6 +52,7 @@ export class Machine implements Bus {
     this.halted = null
     this.instructions = 0
     this.interrupts = 0
+    this.handlers.length = 0
     this.nmiPending = false
     const entry = this.program?.entry ?? 0x0600
     for (const seg of this.program?.segments ?? []) this.ram.set(seg.bytes, seg.start)
@@ -106,9 +113,11 @@ export class Machine implements Bus {
       return false
     }
     try {
+      const isRti = this.ram[pc] === RTI
       const cycles = this.cpu.step()
       this.turtle.tick(cycles)
       this.instructions++
+      if (isRti) this.handlers.pop()
       return true
     } catch (e) {
       if (e instanceof IllegalOpcodeError) {
@@ -119,7 +128,12 @@ export class Machine implements Bus {
     }
   }
 
-  private takeInterrupt(kind: string, vector: number, enter: () => boolean): boolean {
+  /** The kind of interrupt handler running right now, or null in the main program. */
+  get inHandler(): InterruptKind | null {
+    return this.handlers.at(-1) ?? null
+  }
+
+  private takeInterrupt(kind: InterruptKind, vector: number, enter: () => boolean): boolean {
     if (this.ram[vector] === 0 && this.ram[vector + 1] === 0) {
       const at = '$' + vector.toString(16).toUpperCase()
       this.halted = {
@@ -132,6 +146,9 @@ export class Machine implements Bus {
     if (!enter()) return true
     this.turtle.tick(this.cpu.cycles - before)
     this.interrupts++
+    this.handlers.push(kind)
+    // A handler that never returns (stuck re-entering) mustn't grow this forever.
+    if (this.handlers.length > 64) this.handlers.shift()
     return true
   }
 

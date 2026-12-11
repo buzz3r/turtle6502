@@ -306,7 +306,13 @@ export default function App() {
             )}
           </section>
 
-          <Editor value={source} onChange={onEdit} currentLine={currentLine} errors={shownAsm?.errors ?? []} />
+          <Editor
+            value={source}
+            onChange={onEdit}
+            currentLine={currentLine}
+            handler={currentLine ? machine.inHandler : null}
+            errors={shownAsm?.errors ?? []}
+          />
 
           <AsmStatus asm={asm} shown={shownAsm} assembler={assembler} isLoaded={isLoaded} ca65Error={ca65Error} />
           <div className="actions-secondary">

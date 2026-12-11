@@ -9,6 +9,7 @@
   --accent-ink: #1a1405;
   --ok: #5ad08a;
   --bad: #ff6b6b;
+  --irq: #b48cff;
   --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
   --sans: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
@@ -1435,6 +1436,16 @@ main.lesson-page {
   background: rgba(255, 196, 64, 0.16);
   box-shadow: inset 3px 0 0 var(--accent);
 }
+/* Inside an interrupt handler the current line turns violet, and the gutter says IRQ or NMI. */
+.line-mark.current.in-handler {
+  background: rgba(180, 140, 255, 0.18);
+  box-shadow: inset 3px 0 0 var(--irq);
+}
+.gutter-line.is-current.in-handler {
+  color: var(--irq);
+  font-size: 10px;
+  font-weight: 700;
+}
 .line-mark.error {
   background: rgba(255, 107, 107, 0.14);
   box-shadow: inset 3px 0 0 var(--bad);
@@ -1620,6 +1631,39 @@ main.lesson-page {
   background: var(--accent);
   border-color: var(--accent);
   box-shadow: 0 0 8px var(--accent);
+}
+
+/* Interrupt events under the Turtle Chip registers */
+.irq-status {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.irq-events {
+  display: flex;
+  gap: 4px;
+}
+.irq-event {
+  font-size: 10.5px;
+  opacity: 0.45;
+}
+.irq-event.is-enabled {
+  opacity: 1;
+}
+.irq-event.on .led {
+  background: var(--irq);
+  border-color: var(--irq);
+  box-shadow: 0 0 8px var(--irq);
+}
+.irq-line {
+  margin-top: 6px;
+  font-size: 12px;
+}
+.irq-line.is-running {
+  color: var(--irq);
+}
+.irq-line.is-waiting {
+  color: var(--accent);
 }
 
 .next {
