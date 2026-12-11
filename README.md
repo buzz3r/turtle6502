@@ -75,13 +75,52 @@ produces the same bytes as the built-in assembler for every exercise.
   the `CODE` segment (`$0600`); the built-in assembler starts at the first
   instruction.
 - `BRK`, or an `RTS` from the top level, stops the machine.
-- Turtle Chip registers (`FORWARD`, `TURN`, `PEN`, `COLOR`, `X_LO`, `X_HI`,
-  `Y_POS`, `HEADING`, `STATUS`, `KEY`, `RANDOM`, `FRAME`) and `KEY_UP/DOWN/LEFT/RIGHT`
-  are predefined symbols.
+- Turtle Chip registers (`FORWARD`, `BACK`, `TURN`, `PEN`, `COLOR`, `X_LO`,
+  `X_HI`, `Y_POS`, `HEADING`, `STATUS`, `KEY`, `RANDOM`, `FRAME`,
+  `IRQ_ENABLE`, `IRQ_FLAGS`, `TIMER`), `KEY_UP/DOWN/LEFT/RIGHT`, the interrupt
+  events and the two vectors are predefined symbols.
 - 256 heading units make a full circle; 0 is up, 64 is right.
+- A frame is 16,667 cycles (60 Hz at 1 MHz).
+
+## Interrupts
+
+The Turtle Chip raises interrupts like the C64's VIC-II: events latch in a
+flag register until the program writes a 1 to them.
+
+| Register | Address | Read | Write |
+|---|---|---|---|
+| `IRQ_ENABLE` | `$D013` | enabled events | which events may interrupt |
+| `IRQ_FLAGS` | `$D014` | events that happened; bit 7 = an enabled one is waiting | 1 bits clear (acknowledge) those flags |
+| `TIMER` | `$D015` | frames left | count down n frames, then flag `IRQ_TIMER` and stop; 0 = stop |
+
+| Event | Bit | Happens when |
+|---|---|---|
+| `IRQ_FRAME` | `$01` | a new frame starts |
+| `IRQ_KEY` | `$02` | a key is pressed |
+| `IRQ_EDGE` | `$04` | a move runs into the edge of the screen |
+| `IRQ_TIMER` | `$08` | `TIMER` reaches 0 |
+
+- The chip's IRQ line is active while an enabled event is flagged. The CPU
+  takes it before the next instruction when the I flag is clear, and jumps
+  through `IRQ_VECTOR` (`$FFFE`). The I flag is set at reset, so programs
+  need `CLI`.
+- `IRQ_VECTOR` and `NMI_VECTOR` (`$FFFA`) are ordinary RAM and start empty. An
+  interrupt with an empty vector stops the program with a message.
+- In the editor, Esc raises an NMI. It can't be masked with `SEI`.
+- `BRK` still stops the machine; it doesn't go through the IRQ vector.
+- While a handler runs, the editor marks the current line violet and the
+  gutter shows IRQ or NMI. Below the Turtle Chip registers, lights show which
+  events are flagged and enabled.
+- The checker reports a handler that runs more than 20 times per frame: it
+  doesn't acknowledge its event.
 
 ## Adding an exercise
 
 Add an entry to `EXERCISES` in `src/exercises/exercises.ts` with a starter and
 a solution. `npm test` checks that the starter assembles but fails, and that
 the solution passes.
+
+Every graded program must stop by itself within 5,000,000 cycles (about 300
+frames), interrupt programs too: their handler counts, and the main program
+ends with `BRK` when the count is reached. The checker can't press keys, so
+exercises that need the keyboard have no solution and aren't graded.
