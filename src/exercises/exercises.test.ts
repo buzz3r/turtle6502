@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { assembleProgram, checkExercise, goalSegments, runProgram } from './check'
-import { EXERCISES } from './exercises'
+import { assembleProgram, checkExercise, checkProgram, goalSegments, runProgram } from './check'
+import { EXERCISES, type Exercise } from './exercises'
 import { findLesson } from '../lessons/lessons'
 
 describe('exercises', () => {
@@ -74,6 +74,83 @@ describe('exercises', () => {
     const lowByteOnly = ex.solution!.replace(/\n\s*rol posx\+1.*/, '')
     expect(postsAt(lowByteOnly)).toEqual([9, 18, 36, 72, 144, 32])
     expect(checkExercise(ex, lowByteOnly).passed).toBe(false)
+  })
+
+  describe('interrupt-driven exercises', () => {
+    // The handler draws one step of a circle per frame and counts the frames.
+    // The main program waits for 64 frames, then stops like any other exercise.
+    const circle = `
+frames = $10
+
+    lda #1
+    sta PEN
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+wait:
+    lda frames
+    cmp #64
+    bne wait
+    sei
+    brk
+
+handler:
+    pha
+    lda #3
+    sta FORWARD
+    lda #4
+    sta TURN
+    inc frames
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS   ; acknowledge
+    pla
+    rti
+`
+    const ex: Exercise = {
+      id: 'test-circle',
+      lesson: '',
+      title: '',
+      learn: '',
+      description: '',
+      starter: '',
+      solution: circle,
+    }
+
+    it('grades a program that ends itself after counting frames', () => {
+      const result = checkExercise(ex, circle)
+      expect(result.passed).toBe(true)
+      expect(result.items[0].text).toMatch(/^Finished after/)
+      expect(goalSegments(ex)).toHaveLength(64)
+    })
+
+    it('explains a handler that never clears its flag', () => {
+      const forgetful = circle.replace('    sta IRQ_FLAGS   ; acknowledge\n', '')
+      const result = checkExercise(ex, forgetful)
+      expect(result.passed).toBe(false)
+      expect(result.items[0].text).toMatch(/handler ran [\d,]+ times .* clear its event in IRQ_FLAGS/)
+    })
+
+    it('still asks a program that never stops to finish', () => {
+      const endless = circle.replace('    sei\n    brk\n', '    jmp wait\n')
+      expect(checkExercise(ex, endless).items[0].text).toMatch(/did not finish/)
+    })
+
+    it('assembles the same with ca65, which knows the interrupt symbols too', async () => {
+      const { assembleWithCa65 } = await import('../cc65/cc65')
+      const ca65 = await assembleWithCa65(circle)
+      expect(ca65.errors).toEqual([])
+      expect(checkProgram(ex, ca65).passed).toBe(true)
+    })
+
+    it('explains an interrupt with no handler set', () => {
+      const result = checkExercise(ex, '    lda #IRQ_FRAME\n    sta IRQ_ENABLE\n    cli\nidle: jmp idle\n')
+      expect(result.items[0].text).toMatch(/vector at \$FFFE is empty/)
+    })
   })
 
   it('reports byte limits', () => {

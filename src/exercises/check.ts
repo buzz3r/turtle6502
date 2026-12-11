@@ -1,7 +1,7 @@
 import { assemble, type AsmResult } from '../asm/assembler'
 import { compareDrawings } from '../machine/compare'
 import { Machine } from '../machine/machine'
-import { PREDEFINED_SYMBOLS, type Segment } from '../machine/turtle'
+import { CYCLES_PER_FRAME, PREDEFINED_SYMBOLS, type Segment } from '../machine/turtle'
 import type { Exercise } from './exercises'
 
 export const CHECK_CYCLE_LIMIT = 5_000_000
@@ -13,6 +13,7 @@ export function assembleProgram(source: string): AsmResult {
 export interface RunResult {
   program: AsmResult
   machine: Machine
+  /** It stopped by itself (BRK or the final RTS), not because of an error or a limit. */
   finished: boolean
 }
 
@@ -42,6 +43,21 @@ export function goalSegments(ex: Exercise): Segment[] {
   return goal
 }
 
+/**
+ * More interrupts per frame than this means a handler is being re-entered
+ * straight away: it doesn't clear the flag that caused it.
+ */
+const MAX_INTERRUPTS_PER_FRAME = 20
+
+function stuckInHandler(machine: Machine): string | null {
+  const frames = Math.max(1, machine.cpu.cycles / CYCLES_PER_FRAME)
+  if (machine.interrupts <= MAX_INTERRUPTS_PER_FRAME * frames) return null
+  return (
+    `The interrupt handler ran ${machine.interrupts.toLocaleString('en')} times in ${Math.round(frames)} frame(s). ` +
+    'Does it clear its event in IRQ_FLAGS (write a 1 to the flag) before RTI?'
+  )
+}
+
 export interface CheckItem {
   ok: boolean
   text: string
@@ -67,12 +83,19 @@ export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
     items.push({ ok: false, text: `The program has ${program.errors.length} assembler error(s).` })
     return done()
   }
+  const stuck = stuckInHandler(machine)
+  if (stuck) {
+    items.push({ ok: false, text: stuck })
+    return done()
+  }
+  if (machine.halted?.reason === 'illegal') {
+    items.push({ ok: false, text: machine.halted.message })
+    return done()
+  }
   if (!finished) {
     items.push({
       ok: false,
-      text: machine.halted
-        ? machine.halted.message
-        : `The program did not finish within ${CHECK_CYCLE_LIMIT.toLocaleString('en')} cycles. Is there an endless loop?`,
+      text: `The program did not finish within ${CHECK_CYCLE_LIMIT.toLocaleString('en')} cycles. Is there an endless loop?`,
     })
     return done()
   }
