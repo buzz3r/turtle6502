@@ -1,6 +1,8 @@
 import type { AsmResult } from '../asm/assembler'
-import { Cpu, IllegalOpcodeError, type Bus } from '../emu/cpu'
-import { IO_BASE, TurtleChip } from './turtle'
+import { Cpu, FLAG, IllegalOpcodeError, type Bus } from '../emu/cpu'
+import { IO_BASE, TurtleChip, VECTORS } from './turtle'
+
+const { IRQ_VECTOR, NMI_VECTOR } = VECTORS
 
 /** Address of a BRK the program returns to when its final RTS runs. */
 export const RETURN_TRAP = 0xfff0
@@ -15,6 +17,8 @@ export interface Halt {
 /**
  * The whole computer: 64 KB of RAM, a 6502 and the Turtle Chip at $D000.
  * A BRK instruction (or an RTS from the top level) stops the machine.
+ * The Turtle Chip's IRQ line goes to the CPU's IRQ input; the program sets
+ * the vectors at $FFFE (IRQ) and $FFFA (NMI) itself.
  */
 export class Machine implements Bus {
   readonly ram = new Uint8Array(0x10000)
@@ -22,6 +26,10 @@ export class Machine implements Bus {
   readonly cpu = new Cpu(this)
   halted: Halt | null = null
   instructions = 0
+  /** Interrupts taken (IRQ and NMI) since reset. */
+  interrupts = 0
+  /** An NMI waits to be taken before the next instruction. */
+  private nmiPending = false
   /** Set to 1 when a zero page byte is written; the UI clears it. */
   readonly zpDirty = new Uint8Array(256)
   private program: AsmResult | null = null
@@ -37,6 +45,8 @@ export class Machine implements Bus {
     this.zpDirty.fill(0)
     this.halted = null
     this.instructions = 0
+    this.interrupts = 0
+    this.nmiPending = false
     const entry = this.program?.entry ?? 0x0600
     for (const seg of this.program?.segments ?? []) this.ram.set(seg.bytes, seg.start)
     this.ram[0xfffc] = entry & 0xff
@@ -71,9 +81,22 @@ export class Machine implements Bus {
     if (addr < 0x100) this.zpDirty[addr] = 1
   }
 
-  /** Execute one instruction. Returns false if the machine is (now) halted. */
+  /** Raise the NMI line, like the Escape key does. The NMI can't be masked with SEI. */
+  requestNmi() {
+    this.nmiPending = true
+  }
+
+  /**
+   * Execute one instruction, or enter an interrupt handler if an interrupt is
+   * waiting. Returns false if the machine is (now) halted.
+   */
   step(): boolean {
     if (this.halted) return false
+    if (this.nmiPending) {
+      this.nmiPending = false
+      return this.takeInterrupt('NMI', NMI_VECTOR, () => (this.cpu.nmi(), true))
+    }
+    if (this.turtle.irqLine && !this.cpu.flag(FLAG.I)) return this.takeInterrupt('IRQ', IRQ_VECTOR, () => this.cpu.irq())
     const pc = this.cpu.pc
     if (this.ram[pc] === 0x00) {
       this.halted =
@@ -94,6 +117,22 @@ export class Machine implements Bus {
       }
       throw e
     }
+  }
+
+  private takeInterrupt(kind: string, vector: number, enter: () => boolean): boolean {
+    if (this.ram[vector] === 0 && this.ram[vector + 1] === 0) {
+      const at = '$' + vector.toString(16).toUpperCase()
+      this.halted = {
+        reason: 'illegal',
+        message: `An ${kind} arrived, but its vector at ${at} is empty. Store your handler's address there first.`,
+      }
+      return false
+    }
+    const before = this.cpu.cycles
+    if (!enter()) return true
+    this.turtle.tick(this.cpu.cycles - before)
+    this.interrupts++
+    return true
   }
 
   /** Run until halted or until at least `cycles` more cycles have been used. */

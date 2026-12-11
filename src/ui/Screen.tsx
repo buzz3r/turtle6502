@@ -18,7 +18,6 @@ const KEY_CODES: Record<string, number> = {
   ArrowLeft: KEYS.KEY_LEFT,
   ArrowRight: KEYS.KEY_RIGHT,
   Enter: 13,
-  Escape: 27,
   Backspace: 8,
 }
 
@@ -72,10 +71,16 @@ export function Screen({ machine, goal, showGoal, tick }: Props) {
   }, [machine, goal, showGoal, tick])
 
   const onKeyDown = (e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      // Escape is wired to the CPU's NMI line, like RESTORE on the C64.
+      e.preventDefault()
+      machine.requestNmi()
+      return
+    }
     const code = KEY_CODES[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase().charCodeAt(0) & 0x7f : undefined)
     if (code === undefined) return
     e.preventDefault()
-    machine.turtle.key = code
+    machine.turtle.pressKey(code)
   }
 
   return (
@@ -100,7 +105,7 @@ export function Screen({ machine, goal, showGoal, tick }: Props) {
         <span>
           turtle x={Math.round(machine.turtle.x)} y={Math.round(machine.turtle.y)} heading={machine.turtle.heading}
         </span>
-        <span>{hover ? `mouse x=${hover.x} y=${hover.y}` : 'click the screen to send keys'}</span>
+        <span>{hover ? `mouse x=${hover.x} y=${hover.y}` : 'click the screen to send keys, Esc = NMI'}</span>
       </div>
     </div>
   )

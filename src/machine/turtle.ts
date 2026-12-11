@@ -27,16 +27,32 @@ export const REGISTERS: RegisterInfo[] = [
   { name: 'KEY', offset: 0x10, write: '–', read: 'last key pressed (cleared by reading)' },
   { name: 'RANDOM', offset: 0x11, write: '–', read: 'a random byte' },
   { name: 'FRAME', offset: 0x12, write: '–', read: 'frame counter, +1 every 1/60 s' },
+  { name: 'IRQ_ENABLE', offset: 0x13, write: 'events that may interrupt (bits as in IRQ_FLAGS)', read: 'the same' },
+  { name: 'IRQ_FLAGS', offset: 0x14, write: '1 bits clear those flags', read: 'events seen; bit 7: an enabled one is waiting' },
+  { name: 'TIMER', offset: 0x15, write: 'count down n frames, 0 = stop', read: 'frames left' },
 ]
 
 const R = Object.fromEntries(REGISTERS.map((r) => [r.name, r.offset])) as Record<string, number>
 
 export const KEYS = { KEY_UP: 0x80, KEY_DOWN: 0x81, KEY_LEFT: 0x82, KEY_RIGHT: 0x83 }
 
+/**
+ * Interrupt events: bits of IRQ_ENABLE and IRQ_FLAGS. Modelled on the C64's
+ * VIC-II ($D019/$D01A): flags latch until the program writes a 1 to them, and
+ * IRQ_FLAGS bit 7 is set while an enabled flag is waiting.
+ */
+export const IRQ = { IRQ_FRAME: 0x01, IRQ_KEY: 0x02, IRQ_EDGE: 0x04, IRQ_TIMER: 0x08 }
+const IRQ_EVENTS = 0x0f
+
+/** Where the 6502 finds its interrupt handlers. */
+export const VECTORS = { NMI_VECTOR: 0xfffa, IRQ_VECTOR: 0xfffe }
+
 /** Symbols every program can use without defining them. */
 export const PREDEFINED_SYMBOLS: Record<string, number> = {
   ...Object.fromEntries(REGISTERS.map((r) => [r.name, IO_BASE + r.offset])),
   ...KEYS,
+  ...IRQ,
+  ...VECTORS,
 }
 
 export const PALETTE = [
@@ -61,6 +77,12 @@ export class TurtleChip {
   segments: Segment[] = []
   key = 0
   frame = 0
+  /** Events allowed to interrupt (IRQ_ENABLE). */
+  irqEnable = 0
+  /** Events seen and not yet cleared (IRQ_FLAGS, bits 0–3). */
+  irqFlags = 0
+  /** Frames left on the timer; 0 = stopped. */
+  timer = 0
   /** Number of writes per register offset, so the UI can flash written registers. */
   readonly writes = new Uint32Array(256)
   private frameCycles = 0
@@ -75,6 +97,9 @@ export class TurtleChip {
     this.segments = []
     this.key = 0
     this.frame = 0
+    this.irqEnable = 0
+    this.irqFlags = 0
+    this.timer = 0
     this.writes.fill(0)
     this.frameCycles = 0
     this.seed = 0x2f6b
@@ -82,6 +107,17 @@ export class TurtleChip {
 
   get atEdge() {
     return this.x <= 0 || this.x >= SCREEN_W - 1 || this.y <= 0 || this.y >= SCREEN_H - 1
+  }
+
+  /** The IRQ line: an enabled event is waiting. */
+  get irqLine() {
+    return (this.irqFlags & this.irqEnable) !== 0
+  }
+
+  /** A key press: KEY holds it until read, and the key event is flagged. */
+  pressKey(code: number) {
+    this.key = code
+    this.irqFlags |= IRQ.IRQ_KEY
   }
 
   /** Read with side effects (KEY is cleared, RANDOM advances). */
@@ -109,6 +145,9 @@ export class TurtleChip {
       case R.KEY: return this.key
       case R.RANDOM: return this.seed & 0xff
       case R.FRAME: return this.frame & 0xff
+      case R.IRQ_ENABLE: return this.irqEnable
+      case R.IRQ_FLAGS: return this.irqFlags | (this.irqLine ? 0x80 : 0)
+      case R.TIMER: return this.timer
       default: return 0
     }
   }
@@ -125,15 +164,20 @@ export class TurtleChip {
       case R.X_HI: this.x = clamp((v << 8) | (Math.round(this.x) & 0xff), SCREEN_W - 1); break
       case R.Y_POS: this.y = clamp(v, SCREEN_H - 1); break
       case R.HEADING: this.heading = v; break
+      case R.IRQ_ENABLE: this.irqEnable = v & IRQ_EVENTS; break
+      case R.IRQ_FLAGS: this.irqFlags &= ~v; break // writing a 1 clears that flag
+      case R.TIMER: this.timer = v; break
     }
   }
 
-  /** Advance the frame counter by the given number of CPU cycles. */
+  /** Advance the frame counter and the timer by the given number of CPU cycles. */
   tick(cycles: number) {
     this.frameCycles += cycles
     while (this.frameCycles >= CYCLES_PER_FRAME) {
       this.frameCycles -= CYCLES_PER_FRAME
       this.frame = (this.frame + 1) & 0xff
+      this.irqFlags |= IRQ.IRQ_FRAME
+      if (this.timer > 0 && --this.timer === 0) this.irqFlags |= IRQ.IRQ_TIMER
     }
   }
 
@@ -166,6 +210,7 @@ export class TurtleChip {
       snapY = ly.bound
       snapX = undefined
     }
+    if (lx || ly) this.irqFlags |= IRQ.IRQ_EDGE // the move ran into the edge
 
     const nx = snapX ?? this.x + dx * t
     const ny = snapY ?? this.y + dy * t
