@@ -1,11 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { MNEMONICS, mnemonicOf } from './mnemonics'
+import { MNEMONIC_GROUPS, MNEMONICS, mnemonicOf } from './mnemonics'
 import { OPCODES } from './opcodes'
 
 describe('mnemonics', () => {
   it('explains every instruction the emulator knows', () => {
     const known = new Set(OPCODES.filter((o) => o).map((o) => o!.mnemonic.toUpperCase()))
     expect([...known].sort()).toEqual(Object.keys(MNEMONICS).sort())
+  })
+
+  it('puts every instruction in exactly one group', () => {
+    const grouped = MNEMONIC_GROUPS.flatMap((g) => g.mnemonics)
+    expect(grouped.sort()).toEqual(Object.keys(MNEMONICS).sort())
   })
 
   it('finds the instruction a snippet starts with', () => {

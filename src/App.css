@@ -115,6 +115,85 @@ nav {
   display: flex;
   gap: 6px;
 }
+/* Instructions page */
+.ins-search {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0 -20px 20px;
+  padding: 10px 20px;
+  background: var(--bg);
+  font-size: 13px;
+}
+.ins-search input {
+  flex: 1;
+  max-width: 480px;
+  font: 15px var(--sans);
+  color: var(--text);
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+  outline: none;
+}
+.ins-search input:focus {
+  border-color: var(--accent);
+}
+.ins-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(460px, 1fr));
+  gap: 12px;
+}
+.ins-card {
+  min-width: 0;
+  padding: 12px 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  scroll-margin-top: 70px;
+}
+.ins-card:target {
+  border-color: var(--accent);
+}
+.ins-card h3 {
+  margin: 0 0 6px;
+  font-size: 15px;
+}
+.ins-mn {
+  margin-right: 4px;
+  color: var(--accent);
+  font-size: 14px;
+}
+.ins-card p {
+  margin: 0 0 6px;
+  font-size: 13.5px;
+}
+.ins-flags {
+  font-size: 12px !important;
+}
+.ins-modes {
+  width: 100%;
+  margin: 6px 0 0;
+  font-size: 12.5px;
+}
+.ins-modes th,
+.ins-modes td {
+  padding: 3px 12px 3px 0;
+}
+.ins-modes code {
+  white-space: nowrap;
+}
+.ins-extra {
+  cursor: help;
+  text-decoration: underline dotted var(--muted);
+}
+.ins-card .code-block {
+  margin: 6px 0 0;
+}
+
 /* Instruction tooltips in exercise descriptions */
 .tip {
   position: relative;

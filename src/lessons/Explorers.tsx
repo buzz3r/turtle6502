@@ -1,25 +1,9 @@
 import { useState } from 'react'
 import { assemble } from '../asm/assembler'
-import { OPCODES, type Mode } from '../emu/opcodes'
+import { MODE_NAMES, OPCODES, type Mode } from '../emu/opcodes'
 import { PREDEFINED_SYMBOLS } from '../machine/turtle'
 import { branchOffset, hex2, hex4, resolve } from './address'
 import { AddressFlow, ByteBoxes, type ByteBox } from './AddressGraphics'
-
-export const MODE_NAMES: Record<Mode, string> = {
-  imp: 'implied',
-  acc: 'accumulator',
-  imm: 'immediate',
-  zp: 'zero page',
-  zpx: 'zero page,X',
-  zpy: 'zero page,Y',
-  abs: 'absolute',
-  abx: 'absolute,X',
-  aby: 'absolute,Y',
-  ind: 'indirect',
-  izx: '(indirect,X)',
-  izy: '(indirect),Y',
-  rel: 'relative',
-}
 
 /** Labels for the operand bytes of each mode. */
 function operandLabels(mode: Mode): string[] {

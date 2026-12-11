@@ -40,6 +40,42 @@ export const MODE_SIZE: Record<Mode, number> = {
   rel: 2,
 }
 
+/** Readable names of the address modes. */
+export const MODE_NAMES: Record<Mode, string> = {
+  imp: 'implied',
+  acc: 'accumulator',
+  imm: 'immediate',
+  zp: 'zero page',
+  zpx: 'zero page,X',
+  zpy: 'zero page,Y',
+  abs: 'absolute',
+  abx: 'absolute,X',
+  aby: 'absolute,Y',
+  ind: 'indirect',
+  izx: '(indirect,X)',
+  izy: '(indirect),Y',
+  rel: 'relative',
+}
+
+/** How an instruction is written in each mode, e.g. example('LDA', 'izy') is "LDA ($10),Y". */
+export function example(mnemonic: string, mode: Mode): string {
+  switch (mode) {
+    case 'imp': return mnemonic
+    case 'acc': return `${mnemonic} A`
+    case 'imm': return `${mnemonic} #$10`
+    case 'zp': return `${mnemonic} $10`
+    case 'zpx': return `${mnemonic} $10,X`
+    case 'zpy': return `${mnemonic} $10,Y`
+    case 'abs': return `${mnemonic} $1234`
+    case 'abx': return `${mnemonic} $1234,X`
+    case 'aby': return `${mnemonic} $1234,Y`
+    case 'ind': return `${mnemonic} ($1234)`
+    case 'izx': return `${mnemonic} ($10,X)`
+    case 'izy': return `${mnemonic} ($10),Y`
+    case 'rel': return `${mnemonic} label`
+  }
+}
+
 export const OPCODES: (OpInfo | undefined)[] = new Array(256).fill(undefined)
 /** mnemonic -> mode -> opcode */
 export const ENCODE = new Map<string, Map<Mode, number>>()

@@ -265,6 +265,9 @@ export default function App() {
           <a className="nav-link" href={url('lessons')}>
             Lessons
           </a>
+          <a className="nav-link" href={url('instructions')}>
+            Instructions
+          </a>
         </nav>
         <label className="assembler-pick">
           <span className="muted">Assembler</span>

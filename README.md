@@ -19,6 +19,9 @@ npm run build
   goal.
 - `/lessons` and `/lessons/<id>`: background reading with diagrams and small
   experiments. An exercise's `lessonId` links it to its lesson.
+- `/instructions`: every 6502 instruction with its address modes, opcodes and
+  cycles, plus the assembler syntax, with a search. `/instructions#LDA` jumps to
+  one entry.
 
 A static host must serve `index.html` for these paths too.
 
@@ -26,7 +29,8 @@ A static host must serve `index.html` for these paths too.
 
 Every push to `main` runs `.github/workflows/pages.yml`: it tests, builds the
 site for `/<repo>/` and deploys it to GitHub Pages. GitHub Pages serves
-`404.html`, a copy of `index.html`, for `/exercises` and the lesson pages.
+`404.html`, a copy of `index.html`, for `/exercises`, `/instructions` and the
+lesson pages.
 
 ## Credits
 

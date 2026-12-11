@@ -88,6 +88,20 @@ export const MNEMONICS: Record<string, MnemonicInfo> = {
   SEI: m('Set interrupt disable', 'Blocks interrupts.', 'I'),
 }
 
+/** The instructions in groups, in the order the reference page shows them. */
+export const MNEMONIC_GROUPS: { title: string; mnemonics: string[] }[] = [
+  { title: 'Load and store', mnemonics: ['LDA', 'LDX', 'LDY', 'STA', 'STX', 'STY'] },
+  { title: 'Transfer between registers', mnemonics: ['TAX', 'TAY', 'TXA', 'TYA', 'TSX', 'TXS'] },
+  { title: 'Add and subtract', mnemonics: ['ADC', 'SBC', 'INC', 'DEC', 'INX', 'INY', 'DEX', 'DEY'] },
+  { title: 'Bits', mnemonics: ['AND', 'ORA', 'EOR', 'BIT'] },
+  { title: 'Shift and rotate', mnemonics: ['ASL', 'LSR', 'ROL', 'ROR'] },
+  { title: 'Compare', mnemonics: ['CMP', 'CPX', 'CPY'] },
+  { title: 'Branch', mnemonics: ['BEQ', 'BNE', 'BCS', 'BCC', 'BMI', 'BPL', 'BVS', 'BVC'] },
+  { title: 'Jump and subroutines', mnemonics: ['JMP', 'JSR', 'RTS', 'BRK', 'RTI', 'NOP'] },
+  { title: 'Stack', mnemonics: ['PHA', 'PLA', 'PHP', 'PLP'] },
+  { title: 'Flags', mnemonics: ['CLC', 'SEC', 'CLV', 'CLD', 'SED', 'CLI', 'SEI'] },
+]
+
 /** The instruction a snippet like `ADC #1` or `lda signals,x` starts with, if any. */
 export function mnemonicOf(snippet: string): string | undefined {
   const word = /^\s*([a-z]{3})(?![\w])/i.exec(snippet)?.[1].toUpperCase()

@@ -5,6 +5,7 @@ const LINKS = [
   { route: '/', label: 'Editor' },
   { route: '/exercises', label: 'Exercises' },
   { route: '/lessons', label: 'Lessons' },
+  { route: '/instructions', label: 'Instructions' },
 ]
 
 /** Header for the pages around the editor. `active` is a route like "/lessons". */
