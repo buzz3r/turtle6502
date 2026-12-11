@@ -426,27 +426,41 @@ function AsmStatus({
   )
 }
 
+/** Paragraphs separated by blank lines; a paragraph of "1. …" lines is a numbered list. */
 function Description({ text }: { text: string }) {
   return (
     <div className="description">
-      {text.split(/\n\s*\n/).map((para, i) => (
-        <p key={i}>
-          {para.split(/(`[^`]+`)/).map((part, j) => {
-            if (!part.startsWith('`')) return part
-            const snippet = part.slice(1, -1)
-            const mnemonic = mnemonicOf(snippet)
-            return mnemonic ? (
-              <InstructionTip key={j} mnemonic={mnemonic}>
-                {snippet}
-              </InstructionTip>
-            ) : (
-              <code key={j}>{snippet}</code>
-            )
-          })}
-        </p>
-      ))}
+      {text.split(/\n\s*\n/).map((para, i) => {
+        const lines = para.trim().split('\n')
+        if (lines.every((l) => /^\d+\.\s/.test(l))) {
+          return (
+            <ol key={i}>
+              {lines.map((l, j) => (
+                <li key={j}>{inlineCode(l.replace(/^\d+\.\s+/, ''))}</li>
+              ))}
+            </ol>
+          )
+        }
+        return <p key={i}>{inlineCode(para)}</p>
+      })}
     </div>
   )
+}
+
+/** `Backticks` become code, with a tooltip when the code is an instruction. */
+function inlineCode(text: string) {
+  return text.split(/(`[^`]+`)/).map((part, j) => {
+    if (!part.startsWith('`')) return part
+    const snippet = part.slice(1, -1)
+    const mnemonic = mnemonicOf(snippet)
+    return mnemonic ? (
+      <InstructionTip key={j} mnemonic={mnemonic}>
+        {snippet}
+      </InstructionTip>
+    ) : (
+      <code key={j}>{snippet}</code>
+    )
+  })
 }
 
 function ReadMore({ ex }: { ex: Exercise }) {

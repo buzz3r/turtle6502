@@ -5,6 +5,7 @@ import { AddressModes } from './AddressModes'
 import { Branches } from './Branches'
 import { Indexed } from './Indexed'
 import { Indirect } from './Indirect'
+import { Interrupts } from './Interrupts'
 import { ShiftRotate } from './ShiftRotate'
 import { SignedNumbers } from './SignedNumbers'
 import { Subroutines } from './Subroutines'
@@ -79,6 +80,14 @@ export const LESSONS: Lesson[] = [
     title: 'Indirect addressing: pointers',
     summary: 'Follow addresses stored in memory: JMP through vectors, and reach data anywhere with (pointer),Y.',
     Content: Indirect,
+  },
+  {
+    id: 'interrupts',
+    topic: 'Interrupts',
+    title: 'Interrupts',
+    summary:
+      'Let the hardware call your code: the IRQ vector, the Turtle Chip’s events, handlers that acknowledge and save registers, and the timer.',
+    Content: Interrupts,
   },
 ]
 

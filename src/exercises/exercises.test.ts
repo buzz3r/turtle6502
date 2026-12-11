@@ -151,6 +151,25 @@ handler:
       const result = checkExercise(ex, '    lda #IRQ_FRAME\n    sta IRQ_ENABLE\n    cli\nidle: jmp idle\n')
       expect(result.items[0].text).toMatch(/vector at \$FFFE is empty/)
     })
+
+    it('stuck-in-handler: each of the two bugs has its own symptom', () => {
+      const stuck = EXERCISES.find((e) => e.id === 'stuck-in-handler')!
+      expect(checkExercise(stuck, stuck.starter).items[0].text).toMatch(/clear its event in IRQ_FLAGS/)
+      // Acknowledged, but X still not saved: it finishes with a wrong drawing.
+      const ackOnly = stuck.starter.replace(
+        '    stx color\n    rti',
+        '    stx color\n    lda #IRQ_FRAME\n    sta IRQ_FLAGS\n    rti',
+      )
+      const result = checkExercise(stuck, ackOnly)
+      expect(result.items[0].text).toMatch(/^Finished/)
+      expect(result.items[1].text).toMatch(/drawing doesn't match/)
+    })
+
+    it('tick-tock: a timer that is not restarted gives one tick and never finishes', () => {
+      const tick = EXERCISES.find((e) => e.id === 'tick-tock')!
+      const once = tick.solution!.replace('    lda #15\n    sta TIMER\n    lda #IRQ_TIMER\n    sta IRQ_FLAGS', '    lda #IRQ_TIMER\n    sta IRQ_FLAGS')
+      expect(checkExercise(tick, once).items[0].text).toMatch(/did not finish/)
+    })
   })
 
   it('reports byte limits', () => {

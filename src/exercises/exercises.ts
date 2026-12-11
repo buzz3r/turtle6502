@@ -1,6 +1,7 @@
 import type { AsmResult } from '../asm/assembler'
 import type { Mode } from '../emu/opcodes'
 import type { Machine } from '../machine/machine'
+import { CYCLES_PER_FRAME } from '../machine/turtle'
 
 export interface Rule {
   /** Shown when the rule is satisfied. */
@@ -180,6 +181,25 @@ diamond:
 ; What to draw, left to right. 0 ends the plan.
 plan: .word square, triangle, diamond, square, 0
 `
+
+const interruptsAtLeast = (n: number, description: string): Rule => ({
+  description,
+  check: ({ machine }) =>
+    machine.interrupts >= n
+      ? null
+      : machine.interrupts === 0
+        ? 'The interrupt handler never ran.'
+        : `The interrupt handler ran ${machine.interrupts} times, but should run at least ${n} times.`,
+})
+
+/** The program ran for about this many frames (one frame either way). */
+const takesFrames = (frames: number): Rule => ({
+  description: `Takes ${frames} frames (${frames / 60} s).`,
+  check: ({ machine }) => {
+    const took = Math.round(machine.cpu.cycles / CYCLES_PER_FRAME)
+    return Math.abs(took - frames) <= 1 ? null : `Took ${took} frames instead of ${frames}.`
+  },
+})
 
 const avoids = (mnemonic: string): Rule => ({
   description: `Doesn't use ${mnemonic}.`,
@@ -1621,6 +1641,302 @@ call:
 ${VECTOR_ROUTINES}`,
     rules: [usesMode('ind', 'JMP (vector)')],
     lessonId: 'indirect',
+  },
+  {
+    id: 'first-interrupt',
+    lesson: 'Interrupts · Your first handler',
+    title: 'Your first interrupt',
+    learn: 'Point IRQ_VECTOR at a handler, enable the frame event and let the chip call your code 60 times a second.',
+    description: `Draw a circle one step at a time: one step every frame, done by an interrupt handler. After 64 steps the circle is closed and the program stops.
+
+The handler is already written, except for one line. The main program only waits: it watches \`frames\`, which the handler counts up, and stops when it reaches 64. What's missing is the setup that makes the chip call the handler:
+
+1. \`SEI\`: no interrupts while you set up.
+2. Store the address of \`handler\` in \`IRQ_VECTOR\`: \`#<handler\` (the low byte) in \`IRQ_VECTOR\`, \`#>handler\` (the high byte) in \`IRQ_VECTOR+1\`.
+3. Write \`IRQ_FRAME\` to \`IRQ_ENABLE\`, so the frame event may interrupt.
+4. \`CLI\`: interrupts are now allowed.
+
+The handler must also tell the chip it has handled the event: write \`IRQ_FRAME\` to \`IRQ_FLAGS\` before \`RTI\`. Without that, the chip keeps asking, and the handler runs again straight after \`RTI\`.`,
+    starter: `frames = $10        ; the handler counts frames here
+
+    lda #1
+    sta PEN
+
+    ; set up the interrupt here (steps 1 to 4)
+
+wait:
+    lda frames      ; the handler adds 1 every frame
+    cmp #64
+    bne wait
+    sei             ; no more interrupts
+    brk
+
+; Runs once per frame: one step of the circle.
+handler:
+    pha             ; keep A for the main program
+    lda #3
+    sta FORWARD
+    lda #4          ; 1/64 of a full turn
+    sta TURN
+    inc frames
+    ; acknowledge the frame event here
+    pla
+    rti
+`,
+    solution: `frames = $10
+
+    lda #1
+    sta PEN
+
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+
+wait:
+    lda frames
+    cmp #64
+    bne wait
+    sei
+    brk
+
+handler:
+    pha
+    lda #3
+    sta FORWARD
+    lda #4
+    sta TURN
+    inc frames
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+    pla
+    rti
+`,
+    rules: [uses('RTI'), interruptsAtLeast(64, 'Draws from the interrupt handler, once per frame.')],
+    lessonId: 'interrupts',
+    defaultSpeed: 4,
+  },
+  {
+    id: 'tick-tock',
+    lesson: 'Interrupts · The timer',
+    title: 'Tick tock',
+    learn: 'Let TIMER count down frames, and start it again in the handler for a steady beat.',
+    description: `Draw the 8 ticks of a clock face, one tick every 15 frames (a quarter of a second). The handler that draws a tick is written. Make the timer call it.
+
+\`TIMER\` counts down one step per frame. When it reaches 0, the chip flags \`IRQ_TIMER\` and the timer stops. So:
+
+1. In the setup, enable \`IRQ_TIMER\` in \`IRQ_ENABLE\`, and start the timer: write 15 to \`TIMER\`.
+2. In the handler, start the timer again with 15, and acknowledge the event: write \`IRQ_TIMER\` to \`IRQ_FLAGS\`.
+
+The main program stops after 8 ticks. All 8 take 8 × 15 = 120 frames.`,
+    starter: `ticks = $10         ; the handler counts ticks here
+
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    ; enable the timer event and start the timer
+    cli
+
+wait:
+    lda ticks
+    cmp #8
+    bne wait
+    sei
+    brk
+
+; Draws one tick of the clock face, then turns to the next one.
+handler:
+    pha
+    lda #0          ; pen up: out to the rim
+    sta PEN
+    lda #60
+    sta FORWARD
+    lda #1          ; pen down: the tick
+    sta PEN
+    lda #15
+    sta FORWARD
+    lda #0          ; pen up: back to the middle
+    sta PEN
+    lda #75
+    sta BACK
+    lda #32         ; 1/8 of a full turn
+    sta TURN
+    inc ticks
+    ; start the timer again, and acknowledge the timer event
+    pla
+    rti
+`,
+    solution: `ticks = $10
+
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_TIMER
+    sta IRQ_ENABLE
+    lda #15
+    sta TIMER
+    cli
+
+wait:
+    lda ticks
+    cmp #8
+    bne wait
+    sei
+    brk
+
+handler:
+    pha
+    lda #0
+    sta PEN
+    lda #60
+    sta FORWARD
+    lda #1
+    sta PEN
+    lda #15
+    sta FORWARD
+    lda #0
+    sta PEN
+    lda #75
+    sta BACK
+    lda #32
+    sta TURN
+    inc ticks
+    lda #15
+    sta TIMER
+    lda #IRQ_TIMER
+    sta IRQ_FLAGS
+    pla
+    rti
+`,
+    rules: [interruptsAtLeast(8, 'Draws the ticks from the interrupt handler.'), takesFrames(120)],
+    lessonId: 'interrupts',
+    defaultSpeed: 4,
+  },
+  {
+    id: 'stuck-in-handler',
+    lesson: 'Interrupts · Saving registers',
+    title: 'Stuck in the handler',
+    learn: 'Find the two classic handler bugs: an event that is never acknowledged, and registers that are not saved.',
+    description: `This program should draw a square spiral, one side per frame, for 30 frames, while the interrupt handler changes the color every frame. It has two bugs, both in the handler. Run it and read what the check says. When you've fixed the first bug, compare your drawing with the goal.
+
+Bug 1: the handler never acknowledges the frame event. The chip keeps its flag set, so the handler runs again straight after every \`RTI\`, and the main program never gets a turn.
+
+Bug 2: an interrupt can arrive between any two instructions of the main program. The main program keeps the side length in X, and the handler uses X too. When the handler returns, X must be back to what it was. Save every register the handler changes, and restore them before \`RTI\`: \`PHA\` saves A on the stack, and \`TXA\` + \`PHA\` saves X. Restore in reverse order: \`PLA\` + \`TAX\`, then \`PLA\`.`,
+    starter: `frames = $10
+color  = $11
+
+    lda #1
+    sta PEN
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+
+    ldx #4          ; X = length of the next side
+side:
+    lda frames      ; wait for the next frame
+@wait:
+    cmp frames
+    beq @wait
+    stx FORWARD
+    lda #64         ; right
+    sta TURN
+    inx             ; 4 pixels longer each time
+    inx
+    inx
+    inx
+    lda frames      ; 30 sides, one per frame
+    cmp #30
+    bne side
+    sei
+    brk
+
+; Every frame: count it, and switch to the next color.
+handler:
+    inc frames
+    ldx color
+    lda colors,x
+    sta COLOR
+    inx
+    cpx #6
+    bne @keep
+    ldx #0
+@keep:
+    stx color
+    rti
+
+colors: .byte 2, 3, 4, 5, 6, 7
+`,
+    solution: `frames = $10
+color  = $11
+
+    lda #1
+    sta PEN
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+
+    ldx #4
+side:
+    lda frames
+@wait:
+    cmp frames
+    beq @wait
+    stx FORWARD
+    lda #64
+    sta TURN
+    inx
+    inx
+    inx
+    inx
+    lda frames
+    cmp #30
+    bne side
+    sei
+    brk
+
+handler:
+    pha             ; save A and X
+    txa
+    pha
+    inc frames
+    ldx color
+    lda colors,x
+    sta COLOR
+    inx
+    cpx #6
+    bne @keep
+    ldx #0
+@keep:
+    stx color
+    lda #IRQ_FRAME  ; acknowledge
+    sta IRQ_FLAGS
+    pla             ; restore X and A, in reverse order
+    tax
+    pla
+    rti
+
+colors: .byte 2, 3, 4, 5, 6, 7
+`,
+    lessonId: 'interrupts',
+    defaultSpeed: 4,
   },
   {
     id: 'sandbox',
