@@ -2,3 +2,5 @@ node_modules
 dist
 .cc65-src
 docs/
+.DS_Store
+.claude/
