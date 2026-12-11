@@ -165,6 +165,23 @@ handler:
       expect(result.items[1].text).toMatch(/drawing doesn't match/)
     })
 
+    it('pass-it-on: a handler that ends with RTI instead of passing it on leaves the event unacknowledged', () => {
+      const pass = EXERCISES.find((e) => e.id === 'pass-it-on')!
+      const selfish = pass.solution!.replace('    jmp (old_vector)', '    rti')
+      expect(checkExercise(pass, selfish).items[0].text).toMatch(/clear its event in IRQ_FLAGS/)
+    })
+
+    it.each(['first-interrupt', 'tick-tock', 'stuck-in-handler', 'two-things', 'bounce', 'pass-it-on', 'jump-table'])(
+      '%s: the solution passes with ca65 too',
+      async (id) => {
+        const { assembleWithCa65 } = await import('../cc65/cc65')
+        const ex = EXERCISES.find((e) => e.id === id)!
+        const ca65 = await assembleWithCa65(ex.solution!)
+        expect(ca65.errors).toEqual([])
+        expect(checkProgram(ex, ca65).items.filter((i) => !i.ok)).toEqual([])
+      },
+    )
+
     it('tick-tock: a timer that is not restarted gives one tick and never finishes', () => {
       const tick = EXERCISES.find((e) => e.id === 'tick-tock')!
       const once = tick.solution!.replace('    lda #15\n    sta TIMER\n    lda #IRQ_TIMER\n    sta IRQ_FLAGS', '    lda #IRQ_TIMER\n    sta IRQ_FLAGS')

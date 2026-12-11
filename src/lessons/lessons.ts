@@ -49,7 +49,8 @@ export const LESSONS: Lesson[] = [
     id: 'subroutines',
     topic: 'Subroutines',
     title: 'Subroutines and the stack',
-    summary: 'Call code with JSR and RTS, nest calls on the stack, and keep registers safe across a call.',
+    summary:
+      'Call code with JSR and RTS, nest calls on the stack, keep registers safe across a call, and jump through a table with RTS.',
     Content: Subroutines,
   },
   {
@@ -86,7 +87,7 @@ export const LESSONS: Lesson[] = [
     topic: 'Interrupts',
     title: 'Interrupts',
     summary:
-      'Let the hardware call your code: the IRQ vector, the Turtle Chip’s events, handlers that acknowledge and save registers, and the timer.',
+      'Let the hardware call your code: the IRQ vector, the Turtle Chip’s events, handlers that acknowledge and save registers, the timer, chaining handlers and the NMI.',
     Content: Interrupts,
   },
 ]

@@ -1290,6 +1290,120 @@ polygon:
     maxCycles: 280,
   },
   {
+    id: 'jump-table',
+    lesson: 'Subroutines · RTS as a jump',
+    title: 'Jump table',
+    learn: 'Pick a routine from a table of addresses and jump to it with PHA, PHA, RTS.',
+    description: `Draw a square wave from a list of commands. The main loop reads each command and calls \`dispatch\`. Write \`dispatch\`: it must call the routine that belongs to the command in A, without comparing.
+
+\`table\` holds the addresses of the four routines, two bytes each, minus one: command 1 is the first entry, command 2 the second, and so on. The trick is that \`RTS\` doesn't check where its address came from. It pulls two bytes from the stack, adds 1 and jumps there. So:
+
+1. Turn the command into an offset into the table: subtract 1, then double it with \`ASL\`, and move it to X with \`TAX\`.
+2. Push the entry's high byte (\`table+1,x\`) with \`PHA\`, then its low byte (\`table,x\`). \`RTS\` pulls the low byte first, so it has to go on last.
+3. \`RTS\`: it "returns" into the routine. When that routine ends with its own \`RTS\`, it returns to the main loop, because the main loop's \`JSR\` put that address on the stack.
+
+That's why the table has \`fwd-1\` and not \`fwd\`: \`RTS\` adds the 1 back.`,
+    starter: `    lda #1
+    sta PEN
+    lda #40         ; start on the left
+    sta X_LO
+
+    ldy #0          ; Y = position in the command list
+next:
+    lda commands,y
+    beq done        ; 0 ends the list
+    jsr dispatch
+    iny
+    bne next
+done:
+    brk
+
+; Calls the routine for command A (1 to 4) through the table.
+dispatch:
+    ; your code here
+    rts
+
+; The routines. Each one keeps Y.
+fwd:
+    lda #20
+    sta FORWARD
+    rts
+left:
+    lda #192
+    sta TURN
+    rts
+right:
+    lda #64
+    sta TURN
+    rts
+color:
+    inc COLOR
+    rts
+
+table: .word fwd-1, left-1, right-1, color-1
+
+; 1 = forward 20, 2 = turn left, 3 = turn right, 4 = next color, 0 = end
+commands:
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 4
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 4
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 4
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 0
+`,
+    solution: `    lda #1
+    sta PEN
+    lda #40
+    sta X_LO
+
+    ldy #0
+next:
+    lda commands,y
+    beq done
+    jsr dispatch
+    iny
+    bne next
+done:
+    brk
+
+dispatch:
+    sec
+    sbc #1          ; command 1 is entry 0
+    asl             ; two bytes per entry
+    tax
+    lda table+1,x   ; high byte first
+    pha
+    lda table,x     ; then the low byte
+    pha
+    rts             ; jumps to the routine
+
+fwd:
+    lda #20
+    sta FORWARD
+    rts
+left:
+    lda #192
+    sta TURN
+    rts
+right:
+    lda #64
+    sta TURN
+    rts
+color:
+    inc COLOR
+    rts
+
+table: .word fwd-1, left-1, right-1, color-1
+
+commands:
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 4
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 4
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 4
+    .byte 1, 3, 1, 3, 1, 2, 1, 2, 0
+`,
+    matchColor: true,
+    rules: [uses('PHA'), avoids('CMP'), avoids('JMP')],
+    lessonId: 'subroutines',
+  },
+  {
     id: 'value-or-address',
     lesson: 'Address modes · Immediate or memory',
     title: 'Value or address?',
@@ -1937,6 +2051,420 @@ colors: .byte 2, 3, 4, 5, 6, 7
 `,
     lessonId: 'interrupts',
     defaultSpeed: 4,
+  },
+  {
+    id: 'two-things',
+    lesson: 'Interrupts · Sharing data',
+    title: 'Two things at once',
+    learn: 'Let the main program calculate while the handler draws, and pass the results through a queue in memory.',
+    description: `Draw a spiral whose sides are the Fibonacci numbers 1, 1, 2, 3, 5, 8 … 144: each number is the sum of the two before it. Two things happen at once. The main program calculates the 12 numbers, and the handler draws one side per frame.
+
+The handler is written. It draws the sides it finds in \`queue\`, but only the first \`made\` of them, and counts the ones it has drawn in \`drawn\`. Write the calculation in the main program:
+
+1. For each of the 12 numbers, call \`think\` first: it pretends to be a slow calculation and takes about two frames.
+2. Store the number in \`queue,x\`, then add 1 to \`made\`.
+3. Calculate the next number with \`ADC\`.
+
+The order in step 2 matters. An interrupt can come between any two instructions. If you added to \`made\` first, the handler could draw a number that isn't in the queue yet.
+
+Because \`think\` is slow, the handler sometimes finds nothing new and just waits for the next frame. The drawing is the same either way.`,
+    starter: `queue = $40         ; the side lengths, written by the main program
+made  = $10         ; how many lengths are in the queue
+drawn = $11         ; how many the handler has drawn
+prev  = $12         ; free for your calculation
+
+    lda #1
+    sta PEN
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+
+    ; calculate the 12 numbers here
+
+wait:
+    lda drawn       ; wait until the handler has drawn all 12
+    cmp #12
+    bne wait
+    sei
+    brk
+
+; Every frame: draw the next side, if there is one.
+handler:
+    pha
+    txa
+    pha
+    ldx drawn
+    cpx made        ; nothing new in the queue?
+    beq @done
+    lda queue,x
+    sta FORWARD
+    lda #64
+    sta TURN
+    inc drawn
+@done:
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+    pla
+    tax
+    pla
+    rti
+
+; A slow calculation: takes about two frames. Keeps A and X.
+think:
+    pha
+    tya
+    pha
+    lda #24
+    sta $13
+@outer:
+    ldy #0
+@inner:
+    dey
+    bne @inner
+    dec $13
+    bne @outer
+    pla
+    tay
+    pla
+    rts
+`,
+    solution: `queue = $40
+made  = $10
+drawn = $11
+prev  = $12
+
+    lda #1
+    sta PEN
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+
+    lda #0
+    sta prev        ; the number before the first
+    lda #1          ; A = the first number
+    ldx #0
+next:
+    jsr think
+    sta queue,x     ; first store the number,
+    inc made        ; then let the handler have it
+    tay             ; next = this + prev
+    clc
+    adc prev
+    sty prev
+    inx
+    cpx #12
+    bne next
+
+wait:
+    lda drawn
+    cmp #12
+    bne wait
+    sei
+    brk
+
+handler:
+    pha
+    txa
+    pha
+    ldx drawn
+    cpx made
+    beq @done
+    lda queue,x
+    sta FORWARD
+    lda #64
+    sta TURN
+    inc drawn
+@done:
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+    pla
+    tax
+    pla
+    rti
+
+think:
+    pha
+    tya
+    pha
+    lda #24
+    sta $13
+@outer:
+    ldy #0
+@inner:
+    dey
+    bne @inner
+    dec $13
+    bne @outer
+    pla
+    tay
+    pla
+    rts
+`,
+    rules: [uses('ADC'), interruptsAtLeast(12, 'The handler draws the sides.')],
+    lessonId: 'interrupts',
+    defaultSpeed: 4,
+  },
+  {
+    id: 'bounce',
+    lesson: 'Interrupts · Several events',
+    title: 'Bounce',
+    learn: 'Handle two events in one handler: check IRQ_FLAGS to see which one happened.',
+    description: `The turtle walks 10 pixels every frame. Make it bounce off the edges of the screen: whenever it hits one, turn it by 104 (a bit more than a third of a turn). Stop after 8 bounces.
+
+The chip flags \`IRQ_EDGE\` when a move runs into the edge. Both events go to the same handler, so the handler has to find out which one it was called for:
+
+1. In the setup, enable both events: write \`IRQ_FRAME | IRQ_EDGE\` to \`IRQ_ENABLE\`.
+2. In the handler, read \`IRQ_FLAGS\` and test the edge bit with \`AND #IRQ_EDGE\`. If it's set, turn, add 1 to \`bounces\` and acknowledge \`IRQ_EDGE\`.
+3. Do the same for the frame event: walk only if \`IRQ_FRAME\` is flagged, and acknowledge only that flag.
+
+Both events can be flagged at once. Acknowledge each one only when you've handled it: if you cleared both flags after walking, you'd lose a bounce.`,
+    starter: `bounces = $10
+
+    lda #1
+    sta PEN
+    lda #20         ; set off at an angle
+    sta TURN
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME  ; enable the edge event too
+    sta IRQ_ENABLE
+    cli
+
+wait:
+    lda bounces
+    cmp #8
+    bne wait
+    sei
+    brk
+
+handler:
+    pha
+    ; if the edge event is flagged: turn by 104, count the bounce, acknowledge it
+
+    ; walk 10 pixels (only if the frame event is flagged)
+    lda #10
+    sta FORWARD
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+    pla
+    rti
+`,
+    solution: `bounces = $10
+
+    lda #1
+    sta PEN
+    lda #20
+    sta TURN
+    sei
+    lda #<handler
+    sta IRQ_VECTOR
+    lda #>handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME | IRQ_EDGE
+    sta IRQ_ENABLE
+    cli
+
+wait:
+    lda bounces
+    cmp #8
+    bne wait
+    sei
+    brk
+
+handler:
+    pha
+    lda IRQ_FLAGS
+    and #IRQ_EDGE
+    beq @frame
+    lda #104        ; bounce
+    sta TURN
+    inc bounces
+    lda #IRQ_EDGE
+    sta IRQ_FLAGS
+@frame:
+    lda IRQ_FLAGS
+    and #IRQ_FRAME
+    beq @done
+    lda #10         ; walk
+    sta FORWARD
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+@done:
+    pla
+    rti
+`,
+    rules: [uses('AND')],
+    lessonId: 'interrupts',
+    defaultSpeed: 4,
+  },
+  {
+    id: 'pass-it-on',
+    lesson: 'Interrupts · Chaining handlers',
+    title: 'Pass it on',
+    learn: 'Put your handler in front of one that is already installed, and pass each interrupt on with JMP (vector).',
+    description: `The "system" at the bottom of the program has already installed an interrupt handler: it draws a circle, one step per frame, and counts the frames. Don't change it. Add your own handler in front of it, so the circle comes out dashed: pen down for 4 frames, up for 4 frames.
+
+\`my_handler\` sets the pen. Your job is to put it in the chain:
+
+1. After \`jsr system_setup\`, copy the address in \`IRQ_VECTOR\` (both bytes) to \`old_vector\`. That's where the system's handler is.
+2. Store the address of \`my_handler\` in \`IRQ_VECTOR\`. Do steps 1 and 2 between \`SEI\` and \`CLI\`: the interrupts are already running.
+3. End \`my_handler\` with \`JMP (old_vector)\`. The system's handler then runs as if it had been called directly, and its \`RTI\` returns to the main program.
+
+\`my_handler\` must leave the registers as it found them before it jumps on, because the system's handler saves them itself.
+
+Real operating systems work like this: on the Commodore 64, programs hook into the system's interrupt by changing the vector at $0314 and jumping to the old address when they're done.`,
+    starter: `frames     = $10    ; counted by the system's handler
+old_vector = $12    ; two bytes: the system's handler
+
+    jsr system_setup ; the system installs its handler
+
+    ; put my_handler in front of the system's handler here
+
+wait:
+    lda frames
+    cmp #64
+    bne wait
+    sei
+    brk
+
+; Pen down for 4 frames, up for 4 frames. Then on to the system's handler.
+my_handler:
+    pha
+    lda frames
+    and #4          ; 0 or 4: pen up or down
+    sta PEN
+    pla
+    ; pass the interrupt on here
+
+; ---- The system: don't change anything below ----
+
+system_setup:
+    sei
+    lda #<system_handler
+    sta IRQ_VECTOR
+    lda #>system_handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+    rts
+
+system_handler:
+    pha
+    lda #3
+    sta FORWARD
+    lda #4
+    sta TURN
+    inc frames
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+    pla
+    rti
+`,
+    solution: `frames     = $10
+old_vector = $12
+
+    jsr system_setup
+
+    sei
+    lda IRQ_VECTOR  ; remember the system's handler
+    sta old_vector
+    lda IRQ_VECTOR+1
+    sta old_vector+1
+    lda #<my_handler
+    sta IRQ_VECTOR
+    lda #>my_handler
+    sta IRQ_VECTOR+1
+    cli
+
+wait:
+    lda frames
+    cmp #64
+    bne wait
+    sei
+    brk
+
+my_handler:
+    pha
+    lda frames
+    and #4
+    sta PEN
+    pla
+    jmp (old_vector)
+
+system_setup:
+    sei
+    lda #<system_handler
+    sta IRQ_VECTOR
+    lda #>system_handler
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+    rts
+
+system_handler:
+    pha
+    lda #3
+    sta FORWARD
+    lda #4
+    sta TURN
+    inc frames
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+    pla
+    rti
+`,
+    rules: [usesMode('ind', 'JMP (old_vector)'), interruptsAtLeast(64, 'Runs once per frame.')],
+    lessonId: 'interrupts',
+    defaultSpeed: 4,
+  },
+  {
+    id: 'panic-button',
+    lesson: 'Interrupts · NMI',
+    title: 'Panic button',
+    learn: 'Free play: stop a runaway program with the NMI, which SEI can’t block.',
+    description: `No goal here: this one is about a key, and the checker can't press keys. Try it yourself.
+
+The program below has turned interrupts off with \`SEI\` and draws forever. No IRQ can stop it now. But the NMI can: in this playground, the Esc key raises one, and the CPU jumps through \`NMI_VECTOR\` ($FFFA) whatever the I flag says.
+
+1. Store the address of \`panic\` in \`NMI_VECTOR\` and \`NMI_VECTOR+1\`.
+2. Write \`panic\`: lift the pen, move the turtle back to the middle (\`X_LO\` = 160, \`Y_POS\` = 100) and stop with \`BRK\`.
+
+Run it, click the screen and press Esc. Then try pressing Esc before you set the vector: the playground tells you the vector is empty.`,
+    starter: `    lda #1
+    sta PEN
+    sei             ; interrupts off: no IRQ can stop this now
+
+    ; set NMI_VECTOR to panic here
+
+spin:
+    lda #100
+    sta FORWARD
+    lda #98         ; almost a right angle: the lines slowly turn
+    sta TURN
+    inc COLOR
+    jmp spin
+
+; Runs when you press Esc.
+panic:
+    ; lift the pen, go back to the middle, stop
+`,
+    lessonId: 'interrupts',
+    defaultSpeed: 3,
   },
   {
     id: 'sandbox',

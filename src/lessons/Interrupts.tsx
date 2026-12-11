@@ -184,6 +184,73 @@ wait:
 `}</CodeBlock>
       <p>Writing 0 stops the timer. Reading it tells you how many frames are left.</p>
 
+      <h2>Several events, one handler</h2>
+      <p>
+        There's only one IRQ vector, so every enabled event calls the same handler. The handler reads{' '}
+        <code>IRQ_FLAGS</code> to find out what happened, and tests each bit with <code>AND</code>:
+      </p>
+      <CodeBlock>{`
+handler:
+    pha
+    lda IRQ_FLAGS
+    and #IRQ_EDGE   ; did the turtle hit the edge?
+    beq @frame
+    lda #128        ; turn around
+    sta TURN
+    lda #IRQ_EDGE   ; acknowledge this event only
+    sta IRQ_FLAGS
+@frame:
+    lda IRQ_FLAGS
+    and #IRQ_FRAME  ; a new frame?
+    beq @done
+    lda #4
+    sta FORWARD
+    lda #IRQ_FRAME
+    sta IRQ_FLAGS
+@done:
+    pla
+    rti
+`}</CodeBlock>
+      <p>
+        Two events can be flagged at the same time, so check them all, and acknowledge each one only after you've
+        handled it. An event that happens while the handler runs, such as the edge event caused by its own{' '}
+        <code>FORWARD</code>, isn't lost: its flag stays set, and the CPU calls the handler again right after{' '}
+        <code>RTI</code>.
+      </p>
+
+      <h2>Chaining handlers</h2>
+      <p>
+        What if a handler is already installed, perhaps by the operating system, and your program wants to do
+        something on each interrupt too? Replacing the vector would switch the old handler off. Instead, put yours in
+        front of it: remember the old address, install yours, and when yours is done, jump on to the old one through
+        the remembered address.
+      </p>
+      <CodeBlock>{`
+old_vector = $12    ; two bytes
+
+    sei
+    lda IRQ_VECTOR  ; remember where the interrupt went so far
+    sta old_vector
+    lda IRQ_VECTOR+1
+    sta old_vector+1
+    lda #<my_handler ; and send it to us first
+    sta IRQ_VECTOR
+    lda #>my_handler
+    sta IRQ_VECTOR+1
+    cli
+
+my_handler:
+    pha
+    ; ... your work ...
+    pla             ; registers as they were on entry,
+    jmp (old_vector) ; then on to the old handler, which ends with RTI
+`}</CodeBlock>
+      <p>
+        The old handler runs as if the CPU had called it directly. It acknowledges the event and returns with{' '}
+        <code>RTI</code>, so your handler doesn't. Several programs can hook in this way, each one passing the
+        interrupt on to the one before it.
+      </p>
+
       <h2>The interrupt nobody can stop</h2>
       <p>
         The 6502 has a second interrupt input, NMI (non-maskable interrupt). It works like IRQ, but it uses the vector
@@ -191,6 +258,10 @@ wait:
         that can't wait. In this playground, the <kbd>Esc</kbd> key raises an NMI. Like the RESTORE key on the
         Commodore 64, it can rescue a program that has interrupts turned off, if the program has set up an NMI
         handler.
+      </p>
+      <p>
+        There are no flags to acknowledge for the NMI: it's raised once per key press. An NMI handler ends with{' '}
+        <code>RTI</code> like any other, or it can decide the program is done and stop it.
       </p>
 
       <h2>Watching it in the editor</h2>
@@ -229,6 +300,13 @@ wait:
         </li>
         <li>
           <code>TIMER</code> counts down frames once. Start it again in the handler for a steady beat.
+        </li>
+        <li>
+          One handler serves all events: test each flag in <code>IRQ_FLAGS</code> with <code>AND</code>.
+        </li>
+        <li>
+          To hook into an installed handler, save the old vector, install yours, and end yours with{' '}
+          <code>JMP (old_vector)</code>.
         </li>
         <li>
           The NMI (<kbd>Esc</kbd> here) goes through <code>$FFFA</code> and can't be held back with <code>SEI</code>.

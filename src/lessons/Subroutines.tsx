@@ -121,6 +121,38 @@ square:
         <code>BCC</code>.
       </p>
 
+      <h2>RTS as a jump: jump tables</h2>
+      <p>
+        <code>RTS</code> doesn't know or check who put the return address on the stack. It pulls two bytes, low byte
+        first, adds 1 and continues there. So a program can push an address itself and "return" to it. To be exact, it
+        pushes the address <em>minus one</em>, because <code>JSR</code> pushes the address of its own last byte,
+        and <code>RTS</code> adds the 1 back.
+      </p>
+      <p>
+        This is handy for a <em>jump table</em>: a list of routine addresses, where a number picks the routine. No
+        chain of <code>CMP</code> and branches, and a new command only needs a new table entry:
+      </p>
+      <CodeBlock>{`
+; A = command number 0, 1, 2 …
+dispatch:
+    asl             ; two bytes per entry
+    tax
+    lda table+1,x   ; high byte first: RTS pulls the low byte first
+    pha
+    lda table,x
+    pha
+    rts             ; "returns" into the routine
+
+table: .word forward-1, left-1, right-1
+`}</CodeBlock>
+      <p>
+        Call it with <code>JSR dispatch</code>. The pushed address sits on top of the return address of that{' '}
+        <code>JSR</code>, so when the chosen routine ends with its own <code>RTS</code>, it returns straight to
+        whoever called <code>dispatch</code>. <code>JMP (vector)</code> can do the same job, but it needs the address
+        copied into a vector first. The <code>RTS</code> trick works straight from the table, and the BASIC
+        interpreters of many 6502 computers use it to run their commands.
+      </p>
+
       <h2>A few more things</h2>
       <ul>
         <li>
