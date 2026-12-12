@@ -68,7 +68,7 @@ describe('exercises', () => {
 
   it('doubling-16: posts at 9 … 288, and only shifting the low byte puts the last one at 32', () => {
     const ex = EXERCISES.find((e) => e.id === 'doubling-16')!
-    const postsAt = (source: string) => runProgram(source).machine.turtle.segments.map((s) => s.x1)
+    const postsAt = (source: string) => runProgram(source).machine.chip.segments.map((s) => s.x1)
     expect(postsAt(ex.solution!)).toEqual([9, 18, 36, 72, 144, 288])
 
     const lowByteOnly = ex.solution!.replace(/\n\s*rol posx\+1.*/, '')

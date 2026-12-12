@@ -37,7 +37,7 @@ export function goalSegments(ex: Exercise): Segment[] {
   if (!ex.solution) return []
   let goal = goalCache.get(ex.id)
   if (!goal) {
-    goal = runProgram(ex.solution).machine.turtle.segments
+    goal = runProgram(ex.solution).machine.chip.segments
     goalCache.set(ex.id, goal)
   }
   return goal
@@ -102,7 +102,7 @@ export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
   items.push({ ok: true, text: `Finished after ${machine.cpu.cycles.toLocaleString('en')} cycles.` })
 
   if (ex.solution) {
-    const diff = compareDrawings(machine.turtle.segments, goalSegments(ex), { matchColor: ex.matchColor })
+    const diff = compareDrawings(machine.chip.segments, goalSegments(ex), { matchColor: ex.matchColor })
     if (diff.match) items.push({ ok: true, text: 'The drawing matches the goal.' })
     else {
       const parts: string[] = []

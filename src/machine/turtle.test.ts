@@ -80,14 +80,14 @@ describe('TurtleChip', () => {
 
 describe('compareDrawings', () => {
   it('accepts the same shape drawn in a different way', () => {
-    const a = runProgram('lda #1\nsta PEN\nlda #50\nsta FORWARD\nbrk').machine.turtle.segments
-    const b = runProgram('lda #1\nsta PEN\nlda #25\nsta FORWARD\nsta FORWARD\nbrk').machine.turtle.segments
+    const a = runProgram('lda #1\nsta PEN\nlda #50\nsta FORWARD\nbrk').machine.chip.segments
+    const b = runProgram('lda #1\nsta PEN\nlda #25\nsta FORWARD\nsta FORWARD\nbrk').machine.chip.segments
     expect(compareDrawings(a, b).match).toBe(true)
   })
 
   it('reports missing and extra pixels', () => {
-    const a = runProgram('lda #1\nsta PEN\nlda #40\nsta FORWARD\nbrk').machine.turtle.segments
-    const b = runProgram('lda #1\nsta PEN\nlda #50\nsta FORWARD\nbrk').machine.turtle.segments
+    const a = runProgram('lda #1\nsta PEN\nlda #40\nsta FORWARD\nbrk').machine.chip.segments
+    const b = runProgram('lda #1\nsta PEN\nlda #50\nsta FORWARD\nbrk').machine.chip.segments
     const diff = compareDrawings(a, b)
     expect(diff.match).toBe(false)
     expect(diff.missing).toBeGreaterThan(0)
@@ -95,8 +95,8 @@ describe('compareDrawings', () => {
   })
 
   it('can require matching colors', () => {
-    const a = runProgram('lda #1\nsta PEN\nlda #2\nsta COLOR\nlda #40\nsta FORWARD\nbrk').machine.turtle.segments
-    const b = runProgram('lda #1\nsta PEN\nlda #40\nsta FORWARD\nbrk').machine.turtle.segments
+    const a = runProgram('lda #1\nsta PEN\nlda #2\nsta COLOR\nlda #40\nsta FORWARD\nbrk').machine.chip.segments
+    const b = runProgram('lda #1\nsta PEN\nlda #40\nsta FORWARD\nbrk').machine.chip.segments
     expect(compareDrawings(a, b).match).toBe(true)
     expect(compareDrawings(a, b, { matchColor: true }).match).toBe(false)
   })

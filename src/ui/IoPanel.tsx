@@ -8,7 +8,7 @@ const hex = (v: number, digits = 2) => '$' + v.toString(16).toUpperCase().padSta
 /** The Turtle Chip's registers. Rows light up when the program writes to them. */
 export function IoPanel({ machine }: { machine: Machine }) {
   const seen = useRef(new Uint32Array(256))
-  const t = machine.turtle
+  const t = machine.chip
 
   const rows = REGISTERS.map((r) => {
     const written = t.writes[r.offset] !== seen.current[r.offset]
@@ -47,7 +47,7 @@ const EVENTS = [
 
 /** The interrupt events (lit = flagged, dim = not enabled) and the state of the IRQ line. */
 function InterruptStatus({ machine }: { machine: Machine }) {
-  const t = machine.turtle
+  const t = machine.chip
   const masked = machine.cpu.flag(FLAG.I)
   let line: string
   let lineClass = ''

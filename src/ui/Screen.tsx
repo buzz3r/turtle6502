@@ -59,7 +59,7 @@ export function Screen({ machine, goal, showGoal, tick }: Props) {
     }
 
     ctx.lineWidth = 1.5
-    for (const s of machine.turtle.segments) {
+    for (const s of machine.chip.segments) {
       ctx.strokeStyle = PALETTE[s.color]
       ctx.beginPath()
       ctx.moveTo(s.x1, s.y1)
@@ -80,7 +80,7 @@ export function Screen({ machine, goal, showGoal, tick }: Props) {
     const code = KEY_CODES[e.key] ?? (e.key.length === 1 ? e.key.toUpperCase().charCodeAt(0) & 0x7f : undefined)
     if (code === undefined) return
     e.preventDefault()
-    machine.turtle.pressKey(code)
+    machine.chip.pressKey(code)
   }
 
   return (
@@ -103,7 +103,7 @@ export function Screen({ machine, goal, showGoal, tick }: Props) {
       />
       <div className="screen-info">
         <span>
-          turtle x={Math.round(machine.turtle.x)} y={Math.round(machine.turtle.y)} heading={machine.turtle.heading}
+          turtle x={Math.round(machine.chip.x)} y={Math.round(machine.chip.y)} heading={machine.chip.heading}
         </span>
         <span>{hover ? `mouse x=${hover.x} y=${hover.y}` : 'click the screen to send keys, Esc = NMI'}</span>
       </div>
@@ -112,7 +112,7 @@ export function Screen({ machine, goal, showGoal, tick }: Props) {
 }
 
 function drawTurtle(ctx: CanvasRenderingContext2D, machine: Machine) {
-  const t = machine.turtle
+  const t = machine.chip
   ctx.save()
   ctx.translate(t.x, t.y)
   ctx.rotate((t.heading / 256) * Math.PI * 2)

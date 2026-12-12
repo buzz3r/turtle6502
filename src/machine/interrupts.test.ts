@@ -114,7 +114,7 @@ count = $10
     const masked = `${setup('IRQ_FRAME')}\n    sei\nidle: jmp idle\n${counter}`
     const m = runFrames(masked, 5)
     expect(m.interrupts).toBe(0)
-    expect(m.turtle.peek(FLAGS)).toBe(0x80 | IRQ.IRQ_FRAME) // waiting, not lost
+    expect(m.chip.peek(FLAGS)).toBe(0x80 | IRQ.IRQ_FRAME) // waiting, not lost
   })
 
   it('return to the interrupted instruction with registers and flags intact', () => {

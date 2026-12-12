@@ -379,7 +379,12 @@ export default function App() {
           sections={[
             { id: 'cpu', title: 'CPU', content: <CpuPanel machine={machine} /> },
             { id: 'zp', title: 'Zero page', note: '$00–$FF', content: <ZeroPage machine={machine} /> },
-            { id: 'io', title: 'Turtle Chip', note: '$D000', content: <IoPanel machine={machine} /> },
+            {
+              id: 'io',
+              title: machine.def.name,
+              note: '$' + machine.def.ioBase.toString(16).toUpperCase().padStart(4, '0'),
+              content: <IoPanel machine={machine} />,
+            },
           ]}
         />
       </main>

@@ -2,30 +2,31 @@
 
 import type { AsmError, AsmInstruction, AsmResult } from '../asm/assembler'
 import { OPCODES } from '../emu/opcodes'
-import { PREDEFINED_SYMBOLS } from '../machine/turtle'
+import type { ChipDef } from '../machine/chip'
+import { TURTLE_CHIP } from '../machine/turtle'
 import { runTool } from './emscripten'
-import turtleCfg from './turtle.cfg?raw'
 import createCa65 from './wasm/ca65.mjs'
 import createLd65 from './wasm/ld65.mjs'
 
 export const CC65_VERSION = 'V2.19'
-/** Where turtle.cfg places the CODE segment; execution starts here. */
+/** Where the linker configs place the CODE segment; execution starts here. */
 export const LOAD_ADDRESS = 0x0600
 
 const SOURCE = 'main.s'
 
-export async function assembleWithCa65(source: string): Promise<AsmResult> {
-  // The Turtle Chip registers are predefined on the command line, like the
+export async function assembleWithCa65(source: string, chip: ChipDef = TURTLE_CHIP): Promise<AsmResult> {
+  // The chip's registers are predefined on the command line, like the
   // built-in assembler does, so exercises work without an .include.
-  const defines = Object.entries(PREDEFINED_SYMBOLS).flatMap(([name, value]) => ['-D', `${name}=$${value.toString(16)}`])
+  const defines = Object.entries(chip.symbols).flatMap(([name, value]) => ['-D', `${name}=$${value.toString(16)}`])
 
   const asm = await runTool(createCa65, ['-g', ...defines, '-o', 'main.o', SOURCE], { [SOURCE]: source }, ['main.o'])
   if (asm.status !== 0 || !asm.files['main.o']) return failure(parseErrors(asm.output, 'ca65'))
 
+  const cfg = `${chip.id}.cfg`
   const link = await runTool(
     createLd65,
-    ['-C', 'turtle.cfg', '-o', 'main.bin', '--dbgfile', 'main.dbg', 'main.o'],
-    { 'turtle.cfg': turtleCfg, 'main.o': asm.files['main.o'] },
+    ['-C', cfg, '-o', 'main.bin', '--dbgfile', 'main.dbg', 'main.o'],
+    { [cfg]: chip.linkerConfig, 'main.o': asm.files['main.o'] },
     ['main.bin', 'main.dbg'],
   )
   if (link.status !== 0 || !link.files['main.bin']) return failure(parseErrors(link.output, 'ld65'))

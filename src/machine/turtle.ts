@@ -1,5 +1,10 @@
 // The Turtle Chip: a memory-mapped drawing device at $D000-$D0FF.
 
+import turtleCfg from '../cc65/turtle.cfg?raw'
+import { VECTORS, type Chip, type ChipDef } from './chip'
+
+export { VECTORS }
+
 export const IO_BASE = 0xd000
 export const SCREEN_W = 320
 export const SCREEN_H = 200
@@ -44,9 +49,6 @@ export const KEYS = { KEY_UP: 0x80, KEY_DOWN: 0x81, KEY_LEFT: 0x82, KEY_RIGHT: 0
 export const IRQ = { IRQ_FRAME: 0x01, IRQ_KEY: 0x02, IRQ_EDGE: 0x04, IRQ_TIMER: 0x08 }
 const IRQ_EVENTS = 0x0f
 
-/** Where the 6502 finds its interrupt handlers. */
-export const VECTORS = { NMI_VECTOR: 0xfffa, IRQ_VECTOR: 0xfffe }
-
 /** Symbols every program can use without defining them. */
 export const PREDEFINED_SYMBOLS: Record<string, number> = {
   ...Object.fromEntries(REGISTERS.map((r) => [r.name, IO_BASE + r.offset])),
@@ -68,7 +70,7 @@ export interface Segment {
   color: number
 }
 
-export class TurtleChip {
+export class TurtleChip implements Chip {
   x = SCREEN_W / 2
   y = SCREEN_H / 2
   heading = 0
@@ -234,4 +236,13 @@ export class TurtleChip {
 
 function clamp(v: number, max: number) {
   return Math.min(Math.max(v, 0), max)
+}
+
+export const TURTLE_CHIP: ChipDef<TurtleChip> = {
+  id: 'turtle',
+  name: 'Turtle Chip',
+  ioBase: IO_BASE,
+  symbols: PREDEFINED_SYMBOLS,
+  linkerConfig: turtleCfg,
+  create: () => new TurtleChip(),
 }

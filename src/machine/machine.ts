@@ -1,6 +1,7 @@
 import type { AsmResult } from '../asm/assembler'
 import { Cpu, FLAG, IllegalOpcodeError, type Bus } from '../emu/cpu'
-import { IO_BASE, TurtleChip, VECTORS } from './turtle'
+import { VECTORS, type Chip, type ChipDef } from './chip'
+import { TURTLE_CHIP, type TurtleChip } from './turtle'
 
 const { IRQ_VECTOR, NMI_VECTOR } = VECTORS
 
@@ -19,14 +20,18 @@ export interface Halt {
 }
 
 /**
- * The whole computer: 64 KB of RAM, a 6502 and the Turtle Chip at $D000.
+ * The whole computer: 64 KB of RAM, a 6502 and a chip in one page of the
+ * address space (by default the Turtle Chip at $D000).
  * A BRK instruction (or an RTS from the top level) stops the machine.
- * The Turtle Chip's IRQ line goes to the CPU's IRQ input; the program sets
+ * The chip's IRQ line goes to the CPU's IRQ input; the program sets
  * the vectors at $FFFE (IRQ) and $FFFA (NMI) itself.
  */
-export class Machine implements Bus {
+export class Machine<C extends Chip = TurtleChip> implements Bus {
   readonly ram = new Uint8Array(0x10000)
-  readonly turtle = new TurtleChip()
+  readonly def: ChipDef<C>
+  readonly chip: C
+  /** The chip's page: addresses with this high byte go to the chip. */
+  private readonly ioBase: number
   readonly cpu = new Cpu(this)
   halted: Halt | null = null
   instructions = 0
@@ -40,6 +45,13 @@ export class Machine implements Bus {
   readonly zpDirty = new Uint8Array(256)
   private program: AsmResult | null = null
 
+  constructor(def?: ChipDef<C>) {
+    // Without a definition, C is the default TurtleChip.
+    this.def = def ?? (TURTLE_CHIP as unknown as ChipDef<C>)
+    this.chip = this.def.create()
+    this.ioBase = this.def.ioBase & 0xff00
+  }
+
   load(program: AsmResult) {
     this.program = program
     this.reset()
@@ -47,7 +59,7 @@ export class Machine implements Bus {
 
   reset() {
     this.ram.fill(0)
-    this.turtle.reset()
+    this.chip.reset()
     this.zpDirty.fill(0)
     this.halted = null
     this.instructions = 0
@@ -69,19 +81,19 @@ export class Machine implements Bus {
   }
 
   read(addr: number): number {
-    if ((addr & 0xff00) === IO_BASE) return this.turtle.read(addr & 0xff)
+    if ((addr & 0xff00) === this.ioBase) return this.chip.read(addr & 0xff)
     return this.ram[addr]
   }
 
   /** Read without side effects, for displays. */
   peek(addr: number): number {
-    if ((addr & 0xff00) === IO_BASE) return this.turtle.peek(addr & 0xff)
+    if ((addr & 0xff00) === this.ioBase) return this.chip.peek(addr & 0xff)
     return this.ram[addr]
   }
 
   write(addr: number, value: number) {
-    if ((addr & 0xff00) === IO_BASE) {
-      this.turtle.write(addr & 0xff, value)
+    if ((addr & 0xff00) === this.ioBase) {
+      this.chip.write(addr & 0xff, value)
       return
     }
     this.ram[addr] = value
@@ -103,7 +115,7 @@ export class Machine implements Bus {
       this.nmiPending = false
       return this.takeInterrupt('NMI', NMI_VECTOR, () => (this.cpu.nmi(), true))
     }
-    if (this.turtle.irqLine && !this.cpu.flag(FLAG.I)) return this.takeInterrupt('IRQ', IRQ_VECTOR, () => this.cpu.irq())
+    if (this.chip.irqLine && !this.cpu.flag(FLAG.I)) return this.takeInterrupt('IRQ', IRQ_VECTOR, () => this.cpu.irq())
     const pc = this.cpu.pc
     if (this.ram[pc] === 0x00) {
       this.halted =
@@ -115,7 +127,7 @@ export class Machine implements Bus {
     try {
       const isRti = this.ram[pc] === RTI
       const cycles = this.cpu.step()
-      this.turtle.tick(cycles)
+      this.chip.tick(cycles)
       this.instructions++
       if (isRti) this.handlers.pop()
       return true
@@ -144,7 +156,7 @@ export class Machine implements Bus {
     }
     const before = this.cpu.cycles
     if (!enter()) return true
-    this.turtle.tick(this.cpu.cycles - before)
+    this.chip.tick(this.cpu.cycles - before)
     this.interrupts++
     this.handlers.push(kind)
     // A handler that never returns (stuck re-entering) mustn't grow this forever.
