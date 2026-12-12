@@ -1,5 +1,6 @@
 import { FLAG } from '../emu/cpu'
 import { disassemble } from '../emu/opcodes'
+import type { Chip } from '../machine/chip'
 import type { Machine } from '../machine/machine'
 
 const hex = (v: number, digits = 2) => '$' + v.toString(16).toUpperCase().padStart(digits, '0')
@@ -19,7 +20,7 @@ const FLAGS: [keyof typeof FLAG, string][] = [
   ['C', 'Carry: from ADC, SBC, CMP, shifts'],
 ]
 
-export function CpuPanel({ machine }: { machine: Machine }) {
+export function CpuPanel({ machine }: { machine: Machine<Chip> }) {
   const { cpu } = machine
   const next = disassemble((a) => machine.peek(a), cpu.pc)
 

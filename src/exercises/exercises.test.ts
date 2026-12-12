@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { assembleProgram, checkExercise, checkProgram, goalSegments, runProgram } from './check'
+import { assembleProgram, checkExercise, checkProgram, goalOf, hasGoal, runProgram } from './check'
+import { CHIPS, chipOf } from './chips'
 import { EXERCISES, type Exercise } from './exercises'
 import { findLesson } from '../lessons/lessons'
+import { TURTLE_CHIP, type Segment } from '../machine/turtle'
+import { VIEWS } from '../ui/chipViews'
 
 describe('exercises', () => {
   it('have unique ids', () => {
@@ -14,17 +17,26 @@ describe('exercises', () => {
     expect(missing).toEqual([])
   })
 
+  it('run on the Turtle Chip unless they name another chip', () => {
+    expect(chipOf({}).def).toBe(TURTLE_CHIP)
+    for (const ex of EXERCISES) {
+      expect(CHIPS[ex.chip ?? 'turtle']).toBeDefined()
+      expect(VIEWS[ex.chip ?? 'turtle']).toBeDefined()
+    }
+  })
+
   for (const ex of EXERCISES) {
     describe(ex.id, () => {
+      const chip = chipOf(ex).def
       if (ex.starterError) {
         it('starter code fails to assemble as intended', () => {
-          const errors = assembleProgram(ex.starter).errors
+          const errors = assembleProgram(ex.starter, chip).errors
           expect(errors.length).toBeGreaterThan(0)
           expect(errors[0].message).toMatch(ex.starterError!)
         })
       } else {
         it('starter code assembles', () => {
-          expect(assembleProgram(ex.starter).errors).toEqual([])
+          expect(assembleProgram(ex.starter, chip).errors).toEqual([])
         })
       }
 
@@ -37,7 +49,7 @@ describe('exercises', () => {
       })
 
       it('solution draws something', () => {
-        expect(goalSegments(ex).length).toBeGreaterThan(0)
+        expect(hasGoal(ex)).toBe(true)
       })
 
       it('starter code does not pass yet', () => {
@@ -125,7 +137,7 @@ handler:
       const result = checkExercise(ex, circle)
       expect(result.passed).toBe(true)
       expect(result.items[0].text).toMatch(/^Finished after/)
-      expect(goalSegments(ex)).toHaveLength(64)
+      expect(goalOf(ex) as Segment[]).toHaveLength(64)
     })
 
     it('explains a handler that never clears its flag', () => {

@@ -1,13 +1,15 @@
 import type { AsmResult } from '../asm/assembler'
 import type { Mode } from '../emu/opcodes'
+import type { Chip } from '../machine/chip'
 import type { Machine } from '../machine/machine'
 import { CYCLES_PER_FRAME } from '../machine/turtle'
+import type { ChipId } from './chips'
 
 export interface Rule {
   /** Shown when the rule is satisfied. */
   description: string
   /** Returns null when satisfied, otherwise a message explaining the failure. */
-  check: (ctx: { program: AsmResult; machine: Machine }) => string | null
+  check: (ctx: { program: AsmResult; machine: Machine<Chip> }) => string | null
 }
 
 export interface Exercise {
@@ -32,6 +34,8 @@ export interface Exercise {
   lessonId?: string
   /** The starter deliberately doesn't assemble; its error matches this. */
   starterError?: RegExp
+  /** The chip the program controls. Default: the Turtle Chip. */
+  chip?: ChipId
 }
 
 const BRANCHES = ['BCC', 'BCS', 'BEQ', 'BMI', 'BNE', 'BPL', 'BVC', 'BVS', 'JMP']

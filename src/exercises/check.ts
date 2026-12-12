@@ -1,46 +1,56 @@
 import { assemble, type AsmResult } from '../asm/assembler'
-import { compareDrawings } from '../machine/compare'
+import { CYCLES_PER_FRAME, type Chip, type ChipDef } from '../machine/chip'
 import { Machine } from '../machine/machine'
-import { CYCLES_PER_FRAME, PREDEFINED_SYMBOLS, type Segment } from '../machine/turtle'
+import { TURTLE_CHIP, type TurtleChip } from '../machine/turtle'
+import { chipOf } from './chips'
 import type { Exercise } from './exercises'
 
 export const CHECK_CYCLE_LIMIT = 5_000_000
 
-export function assembleProgram(source: string): AsmResult {
-  return assemble(source, { predefined: PREDEFINED_SYMBOLS })
+/** Assemble with the built-in assembler, with the chip's symbols predefined. */
+export function assembleProgram(source: string, chip: ChipDef = TURTLE_CHIP): AsmResult {
+  return assemble(source, { predefined: chip.symbols })
 }
 
-export interface RunResult {
+export interface RunResult<C extends Chip = TurtleChip> {
   program: AsmResult
-  machine: Machine
+  machine: Machine<C>
   /** It stopped by itself (BRK or the final RTS), not because of an error or a limit. */
   finished: boolean
 }
 
-/** Assemble (with the built-in assembler) and run a program headlessly. */
+/** Assemble (with the built-in assembler) and run a program headlessly on the Turtle Chip. */
 export function runProgram(source: string, cycleLimit = CHECK_CYCLE_LIMIT): RunResult {
   return runAssembled(assembleProgram(source), cycleLimit)
 }
 
 /** Run an assembled program headlessly, up to a cycle limit. */
-export function runAssembled(program: AsmResult, cycleLimit = CHECK_CYCLE_LIMIT): RunResult {
-  const machine = new Machine()
+export function runAssembled(program: AsmResult, cycleLimit?: number): RunResult
+export function runAssembled<C extends Chip>(program: AsmResult, cycleLimit: number, chip: ChipDef<C>): RunResult<C>
+export function runAssembled(program: AsmResult, cycleLimit = CHECK_CYCLE_LIMIT, chip: ChipDef = TURTLE_CHIP): RunResult<Chip> {
+  const machine = new Machine(chip)
   machine.load(program)
   if (program.ok) machine.runCycles(cycleLimit)
   return { program, machine, finished: machine.halted !== null && machine.halted.reason !== 'illegal' }
 }
 
-const goalCache = new Map<string, Segment[]>()
+const goalCache = new Map<string, unknown>()
 
-/** The drawing the reference solution produces. */
-export function goalSegments(ex: Exercise): Segment[] {
-  if (!ex.solution) return []
-  let goal = goalCache.get(ex.id)
-  if (!goal) {
-    goal = runProgram(ex.solution).machine.chip.segments
-    goalCache.set(ex.id, goal)
+/** What the reference solution leaves behind on the exercise's chip; null without a solution. */
+export function goalOf(ex: Exercise): unknown {
+  if (!ex.solution) return null
+  if (!goalCache.has(ex.id)) {
+    const kind = chipOf(ex)
+    const { machine } = runAssembled(assembleProgram(ex.solution, kind.def), CHECK_CYCLE_LIMIT, kind.def)
+    goalCache.set(ex.id, kind.goalOf(machine))
   }
-  return goal
+  return goalCache.get(ex.id)
+}
+
+/** True if the exercise has a goal that shows something. */
+export function hasGoal(ex: Exercise): boolean {
+  const goal = goalOf(ex)
+  return goal !== null && !chipOf(ex).isEmpty(goal)
 }
 
 /**
@@ -49,7 +59,7 @@ export function goalSegments(ex: Exercise): Segment[] {
  */
 const MAX_INTERRUPTS_PER_FRAME = 20
 
-function stuckInHandler(machine: Machine): string | null {
+function stuckInHandler(machine: Machine<Chip>): string | null {
   const frames = Math.max(1, machine.cpu.cycles / CYCLES_PER_FRAME)
   if (machine.interrupts <= MAX_INTERRUPTS_PER_FRAME * frames) return null
   return (
@@ -70,14 +80,15 @@ export interface CheckResult {
 
 /** Check source code, assembled with the built-in assembler. */
 export function checkExercise(ex: Exercise, source: string): CheckResult {
-  return checkProgram(ex, assembleProgram(source))
+  return checkProgram(ex, assembleProgram(source, chipOf(ex).def))
 }
 
 /** Check an assembled program, whichever assembler produced it. */
 export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
   const items: CheckItem[] = []
   const done = () => ({ passed: items.every((i) => i.ok), items })
-  const { program, machine, finished } = runAssembled(assembled)
+  const kind = chipOf(ex)
+  const { program, machine, finished } = runAssembled(assembled, CHECK_CYCLE_LIMIT, kind.def)
 
   if (!program.ok) {
     items.push({ ok: false, text: `The program has ${program.errors.length} assembler error(s).` })
@@ -101,16 +112,7 @@ export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
   }
   items.push({ ok: true, text: `Finished after ${machine.cpu.cycles.toLocaleString('en')} cycles.` })
 
-  if (ex.solution) {
-    const diff = compareDrawings(machine.chip.segments, goalSegments(ex), { matchColor: ex.matchColor })
-    if (diff.match) items.push({ ok: true, text: 'The drawing matches the goal.' })
-    else {
-      const parts: string[] = []
-      if (diff.missing) parts.push(`${diff.missing} goal pixel(s) not drawn`)
-      if (diff.extra) parts.push(`${diff.extra} pixel(s) drawn outside the goal`)
-      items.push({ ok: false, text: `The drawing doesn't match yet: ${parts.join(', ')}.` })
-    }
-  }
+  if (ex.solution) items.push(kind.compare(machine, goalOf(ex), ex))
   if (ex.maxBytes !== undefined) {
     items.push({
       ok: program.size <= ex.maxBytes,

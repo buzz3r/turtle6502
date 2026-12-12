@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react'
+import type { Chip } from '../machine/chip'
 import type { Machine } from '../machine/machine'
 
 const CELL = 18
@@ -6,7 +7,7 @@ const HEAD = 16
 const SIZE = HEAD + CELL * 16
 
 /** A 16x16 view of the zero page. Bytes flash when they are written. */
-export function ZeroPage({ machine }: { machine: Machine }) {
+export function ZeroPage({ machine }: { machine: Machine<Chip> }) {
   const canvas = useRef<HTMLCanvasElement>(null)
 
   useEffect(() => {

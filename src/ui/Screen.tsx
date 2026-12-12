@@ -6,7 +6,8 @@ const SCALE = 2
 
 interface Props {
   machine: Machine
-  goal: Segment[]
+  /** The drawing of the reference solution; null without one. */
+  goal: Segment[] | null
   showGoal: boolean
   /** Changes whenever the machine state may have changed. */
   tick: number
@@ -47,7 +48,7 @@ export function Screen({ machine, goal, showGoal, tick }: Props) {
     ctx.stroke()
 
     ctx.lineCap = 'round'
-    if (showGoal && goal.length) {
+    if (showGoal && goal?.length) {
       ctx.strokeStyle = 'rgba(255, 220, 120, 0.22)'
       ctx.lineWidth = 4
       ctx.beginPath()

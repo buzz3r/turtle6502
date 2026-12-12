@@ -1,15 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import type { AsmResult } from './asm/assembler'
-import { assembleProgram, checkProgram, goalSegments, type CheckResult } from './exercises/check'
+import { assembleProgram, checkProgram, goalOf, hasGoal, type CheckResult } from './exercises/check'
+import { CHIPS, chipIdOf } from './exercises/chips'
 import { EXERCISES, type Exercise } from './exercises/exercises'
+import { CYCLES_PER_FRAME } from './machine/chip'
 import { Machine } from './machine/machine'
-import { CYCLES_PER_FRAME } from './machine/turtle'
+import { VIEWS } from './ui/chipViews'
 import { CpuPanel } from './ui/CpuPanel'
 import { Editor } from './ui/Editor'
-import { IoPanel } from './ui/IoPanel'
 import { mnemonicOf } from './emu/mnemonics'
 import { InstructionTip } from './ui/InstructionTip'
-import { Screen } from './ui/Screen'
 import { SidePanel } from './ui/SidePanel'
 import { ZeroPage } from './ui/ZeroPage'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
@@ -36,7 +36,6 @@ const CA65_DEBOUNCE_MS = 120
 const isExercise = (id: string | null): id is string => EXERCISES.some((e) => e.id === id)
 
 export default function App() {
-  const machine = useMemo(() => new Machine(), [])
   // A link like /?exercise=sos wins over the last exercise you worked on.
   const [exId, setExId] = useState(() => {
     const linked = new URLSearchParams(location.search).get('exercise')
@@ -49,15 +48,22 @@ export default function App() {
   const [sources, setSources] = useState<Record<string, string>>(() => loadJson(STORAGE.sources, {}))
   const [solved, setSolved] = useState<Record<string, boolean>>(() => loadJson(STORAGE.solved, {}))
   const source = sources[ex.id] ?? ex.starter
-  const goal = useMemo(() => goalSegments(ex), [ex])
+  const goal = useMemo(() => goalOf(ex), [ex])
+
+  // --- The chip the exercise runs on -------------------------------------------
+  const chipId = chipIdOf(ex)
+  const chip = CHIPS[chipId]
+  const view = VIEWS[chipId]
+  // A new machine only when the chip changes; exercises on the same chip share it.
+  const machine = useMemo(() => new Machine(chip.def), [chip])
 
   // --- Assembling ------------------------------------------------------------
   const [assembler, setAssembler] = useState<AssemblerKind>(() =>
     localStorage.getItem(STORAGE.assembler) === 'builtin' ? 'builtin' : 'ca65',
   )
-  const [ca65, setCa65] = useState<{ source: string; result: AsmResult } | null>(null)
+  const [ca65, setCa65] = useState<{ source: string; chipId: string; result: AsmResult } | null>(null)
   const [ca65Error, setCa65Error] = useState<string | null>(null)
-  const builtinAsm = useMemo(() => assembleProgram(source), [source])
+  const builtinAsm = useMemo(() => assembleProgram(source, chip.def), [source, chip])
 
   useEffect(() => {
     if (assembler !== 'ca65') return
@@ -65,8 +71,8 @@ export default function App() {
     const timer = setTimeout(async () => {
       try {
         const { assembleWithCa65 } = await import('./cc65/cc65')
-        const result = await assembleWithCa65(source)
-        if (!cancelled) setCa65({ source, result })
+        const result = await assembleWithCa65(source, chip.def)
+        if (!cancelled) setCa65({ source, chipId: chip.def.id, result })
       } catch (e) {
         if (cancelled) return
         setCa65Error(e instanceof Error ? e.message : String(e))
@@ -77,10 +83,15 @@ export default function App() {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [source, assembler])
+  }, [source, assembler, chip])
 
   /** The current source, assembled; null while ca65 is still working on it. */
-  const asm: AsmResult | null = assembler === 'builtin' ? builtinAsm : ca65?.source === source ? ca65.result : null
+  const asm: AsmResult | null =
+    assembler === 'builtin'
+      ? builtinAsm
+      : ca65?.source === source && ca65.chipId === chip.def.id
+        ? ca65.result
+        : null
   /** What the editor shows: the latest result, possibly a moment old while typing. */
   const shownAsm: AsmResult | null = assembler === 'builtin' ? builtinAsm : (ca65?.result ?? null)
 
@@ -312,6 +323,7 @@ export default function App() {
             currentLine={currentLine}
             handler={currentLine ? machine.inHandler : null}
             errors={shownAsm?.errors ?? []}
+            symbols={chip.def.symbols}
           />
 
           <AsmStatus asm={asm} shown={shownAsm} assembler={assembler} isLoaded={isLoaded} ca65Error={ca65Error} />
@@ -323,7 +335,7 @@ export default function App() {
         </div>
 
         <div className="col col-mid">
-          <Screen machine={machine} goal={goal} showGoal={showGoal} tick={tick} />
+          <view.Screen machine={machine} goal={goal} showGoal={showGoal} tick={tick} />
 
           <div className="controls">
             <button className="primary" onClick={onRun} disabled={!running && !asm?.ok} title="Ctrl/Cmd + Enter">
@@ -342,7 +354,7 @@ export default function App() {
                 </option>
               ))}
             </select>
-            {goal.length > 0 && (
+            {hasGoal(ex) && (
               <label className="toggle">
                 <input type="checkbox" checked={showGoal} onChange={(e) => setShowGoal(e.target.checked)} /> Show goal
               </label>
@@ -383,7 +395,7 @@ export default function App() {
               id: 'io',
               title: machine.def.name,
               note: '$' + machine.def.ioBase.toString(16).toUpperCase().padStart(4, '0'),
-              content: <IoPanel machine={machine} />,
+              content: <view.Panel machine={machine} />,
             },
           ]}
         />

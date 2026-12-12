@@ -13,9 +13,11 @@ interface Props {
   /** Set while an interrupt handler runs: the current line is marked with it. */
   handler?: 'IRQ' | 'NMI' | null
   errors: AsmError[]
+  /** The chip's registers and constants, highlighted as hardware names. */
+  symbols?: Record<string, number>
 }
 
-export function Editor({ value, onChange, currentLine, handler, errors }: Props) {
+export function Editor({ value, onChange, currentLine, handler, errors, symbols }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   const [scroll, setScroll] = useState({ top: 0, left: 0 })
   const lines = value.split('\n')
@@ -69,7 +71,7 @@ export function Editor({ value, onChange, currentLine, handler, errors }: Props)
           )}
           <pre className="code-text">
             {lines.map((l, i) => (
-              <div key={i}>{l ? highlightLine(l) : ' '}</div>
+              <div key={i}>{l ? highlightLine(l, symbols) : ' '}</div>
             ))}
           </pre>
         </div>

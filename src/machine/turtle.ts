@@ -1,15 +1,13 @@
 // The Turtle Chip: a memory-mapped drawing device at $D000-$D0FF.
 
 import turtleCfg from '../cc65/turtle.cfg?raw'
-import { VECTORS, type Chip, type ChipDef } from './chip'
+import { CYCLES_PER_FRAME, VECTORS, type Chip, type ChipDef } from './chip'
 
-export { VECTORS }
+export { CYCLES_PER_FRAME, VECTORS }
 
 export const IO_BASE = 0xd000
 export const SCREEN_W = 320
 export const SCREEN_H = 200
-/** One frame at 60 Hz on a 1 MHz CPU. */
-export const CYCLES_PER_FRAME = 16667
 
 export interface RegisterInfo {
   name: string

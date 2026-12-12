@@ -4,6 +4,9 @@
 /** Where the 6502 finds its interrupt handlers. The same for every chip. */
 export const VECTORS = { NMI_VECTOR: 0xfffa, IRQ_VECTOR: 0xfffe }
 
+/** One frame at 60 Hz on a 1 MHz CPU. */
+export const CYCLES_PER_FRAME = 16667
+
 /**
  * A device mapped into one 256-byte page. The machine passes the offset in
  * that page ($00–$FF) to read, peek and write.

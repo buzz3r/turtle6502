@@ -5,8 +5,11 @@ import { PREDEFINED_SYMBOLS } from '../machine/turtle'
 const TOKEN =
   /(\s+)|("[^"]*"?)|('.'?)|(@?[A-Za-z_][A-Za-z0-9_]*:)|(\.[A-Za-z]+)|(\$[0-9a-fA-F]+|%[01]+|\d+)|(@?[A-Za-z_][A-Za-z0-9_]*)|(.)/g
 
-/** Syntax-highlight one line of assembly. The output has exactly the input's characters. */
-export function highlightLine(line: string): ReactNode[] {
+/**
+ * Syntax-highlight one line of assembly. The output has exactly the input's
+ * characters. `symbols` are the chip's registers and constants.
+ */
+export function highlightLine(line: string, symbols: Record<string, number> = PREDEFINED_SYMBOLS): ReactNode[] {
   let code = line
   let comment = ''
   let inString = false
@@ -35,7 +38,7 @@ export function highlightLine(line: string): ReactNode[] {
     else if (ident) {
       if (ENCODE.has(ident.toUpperCase())) cls = 'tok-op'
       else if (afterComma && /^[xy]$/i.test(ident)) cls = 'tok-reg'
-      else if (ident in PREDEFINED_SYMBOLS) cls = 'tok-hw'
+      else if (ident in symbols) cls = 'tok-hw'
       else cls = 'tok-sym'
     } else if (text === '#') cls = 'tok-num'
     if (!space) afterComma = text === ','

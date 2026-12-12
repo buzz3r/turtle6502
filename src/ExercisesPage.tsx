@@ -1,8 +1,9 @@
-import { goalSegments } from './exercises/check'
+import { goalOf } from './exercises/check'
+import { chipIdOf } from './exercises/chips'
 import { EXERCISES, type Exercise } from './exercises/exercises'
 import { findLesson, lessonsByTopic } from './lessons/lessons'
-import { PALETTE, SCREEN_H, SCREEN_W } from './machine/turtle'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
+import { VIEWS } from './ui/chipViews'
 import { PageHeader } from './ui/PageHeader'
 
 /** /exercises: every exercise with what it teaches, linking to the editor. */
@@ -72,19 +73,8 @@ function exercisesByTopic() {
     .filter((g) => g.exercises.length > 0)
 }
 
-/** A small drawing of the exercise's goal. */
+/** A small picture of the exercise's goal, drawn by its chip's view. */
 function Preview({ ex }: { ex: Exercise }) {
-  const segments = goalSegments(ex)
-  return (
-    <svg className="preview" viewBox={`0 0 ${SCREEN_W} ${SCREEN_H}`} aria-hidden>
-      {segments.length === 0 && (
-        <text x={SCREEN_W / 2} y={SCREEN_H / 2} textAnchor="middle" dominantBaseline="middle">
-          free play
-        </text>
-      )}
-      {segments.map((s, i) => (
-        <line key={i} x1={s.x1} y1={s.y1} x2={s.x2} y2={s.y2} stroke={PALETTE[s.color]} />
-      ))}
-    </svg>
-  )
+  const { Preview } = VIEWS[chipIdOf(ex)]
+  return <Preview goal={goalOf(ex)} />
 }

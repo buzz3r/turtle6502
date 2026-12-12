@@ -48,9 +48,9 @@ lesson pages.
 | `src/cc65/` | The real cc65 assembler and linker (ca65 + ld65, V2.19) compiled to WebAssembly, the linker config `turtle.cfg`, and the code that runs them |
 | `src/asm/` | Built-in two-pass assembler with ca65-flavoured syntax (labels, `@local` labels, constants, `.byte/.word/.res/.asciiz/.org`, `<`/`>`). Used as a fallback and to compute exercise goals |
 | `src/machine/` | The `Chip` interface (`chip.ts`), the Turtle Chip at `$D000`, the machine (RAM + CPU + one chip, the Turtle Chip by default) and drawing comparison |
-| `src/exercises/` | Exercises and the checker. Each exercise's goal is the drawing of its reference solution |
+| `src/exercises/` | Exercises and the checker. Each exercise's goal is what its reference solution leaves on its chip (for the Turtle Chip: the drawing). `chips.ts` lists the chips an exercise can name with `chip:` and how each is graded |
 | `src/lessons/` | Lessons (`lessons.ts`), their content components, the shift diagram and the bit playground |
-| `src/ui/` | Editor, screen, CPU/flags, Turtle Chip registers and zero page views |
+| `src/ui/` | Editor, CPU/flags and zero page views, and each chip's screen, register panel and goal preview (`chipViews.tsx` maps a chip to them) |
 
 ## Assemblers
 
