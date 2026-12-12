@@ -1500,26 +1500,40 @@ loop:
     lesson: 'Indexed · Records in a table',
     title: 'A table of shapes',
     learn: 'Use base+offset,X to read the fields of fixed-size records, and step X from record to record.',
-    description: `Each shape in the table is a record of 5 bytes: number of sides, turn, side length, x and y. Draw all of them.
+    description: `Draw all the shapes in the \`shapes\` table: a square, a triangle, a pentagon and a hexagon.
 
-X holds the offset of the current record. The fields are at fixed distances from its start, so \`LDA shapes,X\` reads the sides, \`LDA shapes+2,X\` the length, and \`LDA shapes+4,X\` the y position.
+The table is a list of records. A record is 5 bytes that describe one shape, always in the same order. Byte 0 is the number of sides. Byte 1 is the turn after each side. Byte 2 is the length of each side. Bytes 3 and 4 are the start position: x (for \`X_LO\`) and y (for \`Y_POS\`).
 
-To get to the next record, add 5 to X. \`TXA\`, \`CLC\`, \`ADC #5\`, \`TAX\` does that. Y is free to count the sides.`,
-    starter: `; Each record: sides, turn, length, x, y. 0 sides ends the table.
+The records come one after the other, so the square starts at offset 0 in the table, the triangle at 5, the pentagon at 10 and the hexagon at 15. After the last record there is a single 0: a shape with 0 sides marks the end of the table.
+
+Keep the offset of the current record in X. Each field is at a fixed distance from the start of its record, so \`shapes+n,x\` reads byte n of the current record. For example, when X is 5, \`LDA shapes+2,x\` reads byte 7 of the table: the side length of the triangle, 50.
+
+For each record:
+
+1. Load the number of sides with \`LDA shapes,x\`. If it is 0, branch to \`done\`. Otherwise copy it to Y with \`TAY\`: Y counts the sides that are left.
+2. Move the turtle to the start: store \`shapes+3,x\` in \`X_LO\` and \`shapes+4,x\` in \`Y_POS\`. Store 0 in \`HEADING\`, so that each shape starts facing up.
+3. Draw one side: store the length (\`shapes+2,x\`) in \`FORWARD\` and the turn (\`shapes+1,x\`) in \`TURN\`. Then \`DEY\`, and repeat this step until Y is 0.
+4. Go to the next record: add 5 to X with \`TXA\`, \`CLC\`, \`ADC #5\`, \`TAX\`. Then jump back to \`next\`.`,
+    starter: `; Each record is 5 bytes:
+;   shapes+0,x  number of sides (0 ends the table)
+;   shapes+1,x  turn after each side
+;   shapes+2,x  side length
+;   shapes+3,x  start x
+;   shapes+4,x  start y
 
     lda #1
     sta PEN
     ldx #0          ; X = offset of the current record
 next:
-    ; load the sides (shapes,x), stop at 0
-    ; move to x (shapes+3,x) and y (shapes+4,x), face up
-    ; draw the polygon, counting the sides down in Y
-    ; X = X + 5, and repeat
+    ; 1. load the sides (shapes,x), stop at 0, copy to Y
+    ; 2. move to x (shapes+3,x) and y (shapes+4,x), face up
+    ; 3. draw the sides, counting down in Y
+    ; 4. X = X + 5, and jump back to next
 
 done:
     brk
 
-shapes:
+shapes:             ; sides, turn, length, x, y
     .byte 4, 64, 40,  20, 150   ; square
     .byte 3, 85, 50,  95, 150   ; triangle
     .byte 5, 51, 35, 170, 150   ; pentagon
