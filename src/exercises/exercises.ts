@@ -36,6 +36,20 @@ export interface Exercise {
   starterError?: RegExp
   /** The chip the program controls. Default: the Turtle Chip. */
   chip?: ChipId
+  /**
+   * For programs that never stop, like games: run this many frames and grade
+   * what is left then, instead of waiting for BRK or the final RTS.
+   */
+  frames?: number
+  /** Keys pressed and released during such a run. */
+  input?: KeyEvent[]
+}
+
+/** A key going down or up at the start of a frame (frame 0 = before the program starts). */
+export interface KeyEvent {
+  frame: number
+  key: number
+  down: boolean
 }
 
 const BRANCHES = ['BCC', 'BCS', 'BEQ', 'BMI', 'BNE', 'BPL', 'BVC', 'BVS', 'JMP']
@@ -2520,6 +2534,408 @@ right:
     lda #16
     sta TURN
     jmp loop
+`,
+    defaultSpeed: 4,
+  },
+
+  // --- Pixel Chip -----------------------------------------------------------
+
+  {
+    id: 'pixel-sprite',
+    chip: 'pixel',
+    lesson: 'Pixel Chip · Sprites',
+    title: 'A first sprite',
+    learn: 'Draw a sprite on the Pixel Chip: point it at its data, place it and draw it.',
+    description: `This exercise runs on a different chip: the Pixel Chip, a 64×32 screen for small games. It draws sprites: pictures 8 pixels wide, one byte per row, where a 1 bit is a lit pixel.
+
+The table \`ship\` holds a sprite of 5 rows. Draw it at x = 28, y = 13:
+
+1. Store the position in \`SPR_X\` and \`SPR_Y\`.
+2. Store the address of the data in \`SPR_LO\` and \`SPR_HI\`: \`#<ship\` is its low byte and \`#>ship\` its high byte.
+3. Store the number of rows, 5, in \`DRAW\`. That draws the sprite.`,
+    starter: `    ; 1. position: x = 28, y = 13
+    ; 2. address of the sprite data
+    ; 3. draw 5 rows
+    brk
+
+ship:
+    .byte %00011000
+    .byte %00111100
+    .byte %01111110
+    .byte %11111111
+    .byte %00100100
+`,
+    solution: `    lda #28
+    sta SPR_X
+    lda #13
+    sta SPR_Y
+    lda #<ship
+    sta SPR_LO
+    lda #>ship
+    sta SPR_HI
+    lda #5
+    sta DRAW
+    brk
+
+ship:
+    .byte %00011000
+    .byte %00111100
+    .byte %01111110
+    .byte %11111111
+    .byte %00100100
+`,
+  },
+  {
+    id: 'pixel-hex',
+    chip: 'pixel',
+    lesson: 'Pixel Chip · The font',
+    title: 'Show a number',
+    learn: 'Split a byte into its two hex digits and draw them with the built-in font.',
+    description: `Games show a score. The Pixel Chip has a font for the hex digits 0–F: store a digit in \`FONT\`, and the sprite address points at its picture, 5 rows high. Then draw it like any sprite.
+
+Show the byte at \`score\` as two hex digits: the high digit at x = 2, the low digit at x = 7, both at y = 2.
+
+A byte holds two hex digits, 4 bits each. Four \`LSR\` move the high digit down into the low 4 bits. \`AND #$0F\` keeps only the low digit.`,
+    starter: `    lda #2
+    sta SPR_Y
+    ; the high digit of score at x = 2
+    ; the low digit of score at x = 7
+    brk
+
+score:
+    .byte $3C
+`,
+    solution: `    lda #2
+    sta SPR_Y
+
+    lda #2
+    sta SPR_X
+    lda score
+    lsr
+    lsr
+    lsr
+    lsr             ; the high digit
+    sta FONT
+    lda #5
+    sta DRAW
+
+    lda #7
+    sta SPR_X
+    lda score
+    and #$0F        ; the low digit
+    sta FONT
+    lda #5
+    sta DRAW
+    brk
+
+score:
+    .byte $3C
+`,
+    rules: [uses('LSR'), uses('AND')],
+  },
+  {
+    id: 'pixel-paddle',
+    chip: 'pixel',
+    lesson: 'Pixel Chip · The keypad',
+    title: 'Move with the keypad',
+    learn: 'Read the keys held, and move a sprite by erasing it and drawing it again with XOR.',
+    frames: 120,
+    input: [
+      { frame: 10, key: 6, down: true },
+      { frame: 40, key: 6, down: false },
+      { frame: 60, key: 4, down: true },
+      { frame: 70, key: 4, down: false },
+    ],
+    description: `\`DRAW\` combines the sprite with the screen using XOR: drawing a sprite a second time at the same place erases it. So to move a sprite, draw it again where it is, change the position, and draw it once more.
+
+\`KEYS_LO\` shows which of the keys 0–7 are held: bit 4 is key 4 (← on your keyboard) and bit 6 is key 6 (→).
+
+Once per frame, move the paddle one pixel to the left while key 4 is held, and one pixel to the right while key 6 is held. Keep it on the screen: x stays between 0 and 56.
+
+This program never stops. The check runs it for 120 frames (2 seconds) while it holds → for half a second, then ← for a sixth of a second, and compares the screen.`,
+    starter: `px = $10            ; the paddle's x position
+
+    lda #30
+    sta SPR_Y
+    lda #<paddle
+    sta SPR_LO
+    lda #>paddle
+    sta SPR_HI
+    lda #28
+    sta px
+    jsr draw
+
+loop:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+
+    ; key 4 held and px > 0: erase, px - 1, draw
+    ; key 6 held and px < 56: erase, px + 1, draw
+    jmp loop
+
+; Draw the paddle at px (or erase it, if it is there).
+draw:
+    lda px
+    sta SPR_X
+    lda #1
+    sta DRAW
+    rts
+
+paddle:
+    .byte %11111111
+`,
+    solution: `px = $10            ; the paddle's x position
+
+    lda #30
+    sta SPR_Y
+    lda #<paddle
+    sta SPR_LO
+    lda #>paddle
+    sta SPR_HI
+    lda #28
+    sta px
+    jsr draw
+
+loop:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+
+    lda KEYS_LO
+    and #%00010000  ; key 4 held?
+    beq @right
+    lda px
+    beq @right      ; already at the left edge
+    jsr draw        ; erase
+    dec px
+    jsr draw
+@right:
+    lda KEYS_LO
+    and #%01000000  ; key 6 held?
+    beq loop
+    lda px
+    cmp #56
+    beq loop        ; already at the right edge
+    jsr draw        ; erase
+    inc px
+    jsr draw
+    jmp loop
+
+; Draw the paddle at px (or erase it, if it is there).
+draw:
+    lda px
+    sta SPR_X
+    lda #1
+    sta DRAW
+    rts
+
+paddle:
+    .byte %11111111
+`,
+    defaultSpeed: 4,
+  },
+  {
+    id: 'pixel-game',
+    chip: 'pixel',
+    lesson: 'Pixel Chip · A game',
+    title: 'Sandbox: catch the blocks',
+    learn: 'Free play: a small game with sprites, collisions, the keypad, the font, the timers and sound.',
+    description: `No goal here: play, read the code and change it! Click the screen and catch the falling blocks with ← and →. Each catch scores a point and beeps; every 4 points the blocks fall faster. Miss 3 and the game is over: press space to play again.
+
+It uses everything on the Pixel Chip: the block is caught when drawing it turns a paddle pixel off (\`COLLIDE\`), \`DELAY\` paces the fall, \`SOUND\` beeps, \`RANDOM\` picks where the next block starts, and the score and lives are drawn with \`FONT\`.
+
+Ideas: a wider paddle, two blocks at once, a high score, or a block that moves sideways.`,
+    starter: `PADDLE_Y = 30       ; the row of the paddle
+LAST_ROW = 29       ; the block's lowest position (3 rows: 29-31)
+
+px     = $10        ; paddle x, 0-56
+bx     = $11        ; block x
+by     = $12        ; block y
+score  = $13
+lives  = $14
+speed  = $15        ; frames per step of the falling block
+
+start:
+    sta CLS
+    lda #0
+    sta score
+    lda #3
+    sta lives
+    lda #6
+    sta speed
+    lda #28
+    sta px
+    jsr draw_paddle
+    jsr draw_score
+    jsr draw_lives
+    jsr new_block
+
+loop:
+    lda FRAME           ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+
+    jsr move_paddle
+    lda DELAY           ; time for the block to fall?
+    bne loop
+    lda speed
+    sta DELAY
+
+    jsr draw_block      ; erase it
+    inc by
+    jsr draw_block      ; and draw it one row lower
+    lda COLLIDE         ; did it hit the paddle?
+    bne caught
+    lda by
+    cmp #LAST_ROW
+    beq missed
+    jmp loop
+
+caught:
+    jsr draw_block      ; erase the block; the paddle shows again
+    jsr draw_score      ; erase the old score (XOR)
+    inc score
+    jsr draw_score      ; draw the new one
+    lda #4
+    sta SOUND           ; a short beep
+    lda score
+    and #3              ; every 4 points:
+    bne @same
+    lda speed
+    cmp #2
+    beq @same
+    dec speed           ; fall faster
+@same:
+    jsr new_block
+    jmp loop
+
+missed:
+    jsr draw_block      ; erase the block
+    lda #20
+    sta SOUND           ; a long beep
+    jsr draw_lives      ; erase the old number
+    dec lives
+    jsr draw_lives      ; draw the new one
+    lda lives
+    beq game_over
+    jsr new_block
+    jmp loop
+
+game_over:
+    lda KEY             ; forget keys pressed during the game
+@wait:
+    lda KEY             ; $80 + the key, 0 = none
+    cmp #$85            ; key 5 (space)
+    bne @wait
+    jmp start
+
+; A new block at a random x (0-60), near the top.
+new_block:
+    lda RANDOM
+    and #63
+    cmp #61
+    bcs new_block
+    sta bx
+    lda #7
+    sta by
+    jsr draw_block
+    lda speed
+    sta DELAY
+    rts
+
+; Move the paddle one pixel while key 4 or key 6 is held.
+move_paddle:
+    lda KEYS_LO
+    and #%00010000      ; key 4 (left)
+    beq @right
+    lda px
+    beq @right
+    jsr draw_paddle
+    dec px
+    jsr draw_paddle
+@right:
+    lda KEYS_LO
+    and #%01000000      ; key 6 (right)
+    beq @done
+    lda px
+    cmp #56
+    beq @done
+    jsr draw_paddle
+    inc px
+    jsr draw_paddle
+@done:
+    rts
+
+draw_paddle:
+    lda px
+    sta SPR_X
+    lda #PADDLE_Y
+    sta SPR_Y
+    lda #<paddle
+    sta SPR_LO
+    lda #>paddle
+    sta SPR_HI
+    lda #1
+    sta DRAW
+    rts
+
+draw_block:
+    lda bx
+    sta SPR_X
+    lda by
+    sta SPR_Y
+    lda #<block
+    sta SPR_LO
+    lda #>block
+    sta SPR_HI
+    lda #3
+    sta DRAW
+    rts
+
+; The score as two hex digits, top left.
+draw_score:
+    lda #1
+    sta SPR_X
+    sta SPR_Y
+    lda score
+    lsr
+    lsr
+    lsr
+    lsr
+    sta FONT
+    lda #5
+    sta DRAW
+    lda #6
+    sta SPR_X
+    lda score
+    and #$0F
+    sta FONT
+    lda #5
+    sta DRAW
+    rts
+
+; The lives left, top right.
+draw_lives:
+    lda #59
+    sta SPR_X
+    lda #1
+    sta SPR_Y
+    lda lives
+    sta FONT
+    lda #5
+    sta DRAW
+    rts
+
+paddle:
+    .byte %11111111
+block:
+    .byte %11110000
+    .byte %11110000
+    .byte %11110000
 `,
     defaultSpeed: 4,
   },

@@ -45,9 +45,9 @@ lesson pages.
 | Path | What |
 |---|---|
 | `src/emu/` | Opcode table, disassembler and a cycle-counting NMOS 6502 |
-| `src/cc65/` | The real cc65 assembler and linker (ca65 + ld65, V2.19) compiled to WebAssembly, the linker config `turtle.cfg`, and the code that runs them |
+| `src/cc65/` | The real cc65 assembler and linker (ca65 + ld65, V2.19) compiled to WebAssembly, the linker configs `turtle.cfg` and `pixel.cfg`, and the code that runs them |
 | `src/asm/` | Built-in two-pass assembler with ca65-flavoured syntax (labels, `@local` labels, constants, `.byte/.word/.res/.asciiz/.org`, `<`/`>`). Used as a fallback and to compute exercise goals |
-| `src/machine/` | The `Chip` interface (`chip.ts`), the Turtle Chip at `$D000`, the machine (RAM + CPU + one chip, the Turtle Chip by default) and drawing comparison |
+| `src/machine/` | The `Chip` interface (`chip.ts`), the Turtle Chip and the Pixel Chip, the machine (RAM + CPU + one chip, the Turtle Chip by default) and drawing comparison |
 | `src/exercises/` | Exercises and the checker. Each exercise's goal is what its reference solution leaves on its chip (for the Turtle Chip: the drawing). `chips.ts` lists the chips an exercise can name with `chip:` and how each is graded |
 | `src/lessons/` | Lessons (`lessons.ts`), their content components, the shift diagram and the bit playground |
 | `src/ui/` | Editor, CPU/flags and zero page views, and each chip's screen, register panel and goal preview (`chipViews.tsx` maps a chip to them) |
@@ -81,6 +81,32 @@ produces the same bytes as the built-in assembler for every exercise.
   events and the two vectors are predefined symbols.
 - 256 heading units make a full circle; 0 is up, 64 is right.
 - A frame is 16,667 cycles (60 Hz at 1 MHz).
+- An exercise with `chip: 'pixel'` runs on the Pixel Chip instead (below).
+
+## Pixel Chip
+
+A 64×32 black-and-white screen for small games, in the spirit of CHIP-8
+(`src/machine/pixel.ts`). Its registers are also at `$D000`, and are
+predefined symbols like the Turtle Chip's.
+
+- The screen is RAM at `SCREEN` (`$0200`–`$02FF`): 32 rows of 8 bytes, bit 7
+  is the leftmost pixel. Programs can store to it directly.
+- Sprites are 8 pixels wide, one byte per row. Set `SPR_X`, `SPR_Y` and the
+  data address in `SPR_LO`/`SPR_HI`, then write the number of rows to `DRAW`.
+  Drawing uses XOR: drawing a sprite again erases it, and `COLLIDE` is 1 if the
+  last `DRAW` turned a pixel off. The position wraps; pixels past the right or
+  bottom edge are cut off. `CLS` clears the screen.
+- `FONT`: writing a hex digit points the sprite at its 4×5 glyph. The font is
+  at `FONT_DATA` (`$0300`), copied there at reset.
+- A 16-key keypad: `KEYS_LO`/`KEYS_HI` show the keys held (bit n = key n),
+  `KEY` the last key pressed (`$80` + key, cleared by reading). The keyboard's
+  1234/QWER/ASDF/ZXCV block is the keypad; the arrows press 2/4/6/8 and space
+  presses 5.
+- `DELAY` counts down once per frame and flags `IRQ_TIMER` when it reaches 0;
+  the editor beeps while `SOUND` is above 0. `RANDOM`, `FRAME`, `IRQ_ENABLE`
+  and `IRQ_FLAGS` work as on the Turtle Chip (events `IRQ_FRAME`, `IRQ_KEY`,
+  `IRQ_TIMER`).
+- A Pixel Chip exercise's goal is the screen its solution leaves.
 
 ## Interrupts
 
@@ -122,5 +148,14 @@ the solution passes.
 
 Every graded program must stop by itself within 5,000,000 cycles (about 300
 frames), interrupt programs too: their handler counts, and the main program
-ends with `BRK` when the count is reached. The checker can't press keys, so
-exercises that need the keyboard have no solution and aren't graded.
+ends with `BRK` when the count is reached.
+
+Programs that never stop, like games, set `frames`: the checker runs them that
+many frames and then compares. `input` lists keys pressed and released at the
+start of given frames, so these exercises can be graded with the keyboard
+(see `pixel-paddle`). Without `frames`, the checker can't press keys, so such
+exercises have no solution and aren't graded.
+
+To add a chip, implement `Chip` (`src/machine/chip.ts`), and register it in
+`src/exercises/chips.ts` (goal and comparison) and `src/ui/chipViews.tsx`
+(screen, register panel and preview).

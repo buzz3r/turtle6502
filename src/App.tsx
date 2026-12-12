@@ -335,7 +335,7 @@ export default function App() {
         </div>
 
         <div className="col col-mid">
-          <view.Screen machine={machine} goal={goal} showGoal={showGoal} tick={tick} />
+          <view.Screen machine={machine} goal={goal} showGoal={showGoal} tick={tick} running={running} />
 
           <div className="controls">
             <button className="primary" onClick={onRun} disabled={!running && !asm?.ok} title="Ctrl/Cmd + Enter">

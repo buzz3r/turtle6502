@@ -7,11 +7,25 @@ export const VECTORS = { NMI_VECTOR: 0xfffa, IRQ_VECTOR: 0xfffe }
 /** One frame at 60 Hz on a 1 MHz CPU. */
 export const CYCLES_PER_FRAME = 16667
 
+/** One register, for the register panel and the documentation. */
+export interface RegisterInfo {
+  name: string
+  offset: number
+  write: string
+  read: string
+}
+
 /**
  * A device mapped into one 256-byte page. The machine passes the offset in
  * that page ($00–$FF) to read, peek and write.
  */
 export interface Chip {
+  /**
+   * Called once by the machine, before the first reset, for chips that read or
+   * write RAM themselves (like a screen kept in RAM).
+   */
+  attach?(ram: Uint8Array): void
+  /** Called after the machine clears RAM and before it loads the program. */
   reset(): void
   /** Read with side effects (registers that clear or advance when read). */
   read(offset: number): number

@@ -1604,6 +1604,11 @@ main.lesson-page {
 .screen:focus {
   border-color: var(--accent);
 }
+/* The Pixel Chip's 64×32 screen at 10× */
+.screen.is-pixel {
+  height: 320px;
+  cursor: default;
+}
 .screen-info {
   display: flex;
   justify-content: space-between;
@@ -1719,7 +1724,29 @@ main.lesson-page {
   box-shadow: 0 0 8px var(--accent);
 }
 
-/* Interrupt events under the Turtle Chip registers */
+/* The Pixel Chip's keypad, under its registers: lit = held */
+.keypad {
+  display: grid;
+  grid-template-columns: repeat(4, 22px);
+  gap: 3px;
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border);
+}
+.keypad-key {
+  text-align: center;
+  font: 11px/20px var(--mono);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--muted);
+}
+.keypad-key.on {
+  color: #10121b;
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+/* Interrupt events under the chip's registers */
 .irq-status {
   margin-top: 10px;
   padding-top: 8px;

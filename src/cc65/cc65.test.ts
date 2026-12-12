@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { assembleProgram, checkProgram } from '../exercises/check'
+import { chipOf } from '../exercises/chips'
 import { EXERCISES } from '../exercises/exercises'
 import { assembleWithCa65, LOAD_ADDRESS, parseErrors } from './cc65'
 
@@ -49,8 +50,9 @@ describe('ca65 and the built-in assembler agree', () => {
     ] as const) {
       if (!source) continue
       it(`${ex.id} ${kind}`, async () => {
-        const builtin = assembleProgram(source)
-        const real = await assembleWithCa65(source)
+        const chip = chipOf(ex).def
+        const builtin = assembleProgram(source, chip)
+        const real = await assembleWithCa65(source, chip)
         if (kind === 'starter' && ex.starterError) {
           // Both reject it, for the same reason.
           expect(real.errors[0]?.message).toMatch(ex.starterError)

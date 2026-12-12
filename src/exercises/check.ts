@@ -34,6 +34,31 @@ export function runAssembled(program: AsmResult, cycleLimit = CHECK_CYCLE_LIMIT,
   return { program, machine, finished: machine.halted !== null && machine.halted.reason !== 'illegal' }
 }
 
+/**
+ * Run a program the way the exercise is graded: on its chip, either until it
+ * stops by itself (up to the cycle limit) or, with `ex.frames`, for that many
+ * frames with the exercise's scripted key presses.
+ */
+export function runExercise(ex: Exercise, program: AsmResult): RunResult<Chip> {
+  const kind = chipOf(ex)
+  if (!ex.frames) return runAssembled(program, CHECK_CYCLE_LIMIT, kind.def)
+  const machine = new Machine(kind.def)
+  machine.load(program)
+  if (program.ok) {
+    const events = [...(ex.input ?? [])].sort((a, b) => a.frame - b.frame)
+    // The chip counts frames from the reset, so frame f starts f frames after it.
+    const start = machine.cpu.cycles
+    let next = 0
+    for (let f = 0; f < ex.frames; f++) {
+      for (; next < events.length && events[next].frame <= f; next++) {
+        kind.press(machine, events[next].key, events[next].down)
+      }
+      if (!machine.runCycles(start + (f + 1) * CYCLES_PER_FRAME - machine.cpu.cycles)) break
+    }
+  }
+  return { program, machine, finished: machine.halted !== null && machine.halted.reason !== 'illegal' }
+}
+
 const goalCache = new Map<string, unknown>()
 
 /** What the reference solution leaves behind on the exercise's chip; null without a solution. */
@@ -41,7 +66,7 @@ export function goalOf(ex: Exercise): unknown {
   if (!ex.solution) return null
   if (!goalCache.has(ex.id)) {
     const kind = chipOf(ex)
-    const { machine } = runAssembled(assembleProgram(ex.solution, kind.def), CHECK_CYCLE_LIMIT, kind.def)
+    const { machine } = runExercise(ex, assembleProgram(ex.solution, kind.def))
     goalCache.set(ex.id, kind.goalOf(machine))
   }
   return goalCache.get(ex.id)
@@ -88,7 +113,7 @@ export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
   const items: CheckItem[] = []
   const done = () => ({ passed: items.every((i) => i.ok), items })
   const kind = chipOf(ex)
-  const { program, machine, finished } = runAssembled(assembled, CHECK_CYCLE_LIMIT, kind.def)
+  const { program, machine, finished } = runExercise(ex, assembled)
 
   if (!program.ok) {
     items.push({ ok: false, text: `The program has ${program.errors.length} assembler error(s).` })
@@ -103,14 +128,17 @@ export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
     items.push({ ok: false, text: machine.halted.message })
     return done()
   }
-  if (!finished) {
+  if (ex.frames && !finished) {
+    items.push({ ok: true, text: `Ran for ${ex.frames} frames.` })
+  } else if (!finished) {
     items.push({
       ok: false,
       text: `The program did not finish within ${CHECK_CYCLE_LIMIT.toLocaleString('en')} cycles. Is there an endless loop?`,
     })
     return done()
+  } else {
+    items.push({ ok: true, text: `Finished after ${machine.cpu.cycles.toLocaleString('en')} cycles.` })
   }
-  items.push({ ok: true, text: `Finished after ${machine.cpu.cycles.toLocaleString('en')} cycles.` })
 
   if (ex.solution) items.push(kind.compare(machine, goalOf(ex), ex))
   if (ex.maxBytes !== undefined) {

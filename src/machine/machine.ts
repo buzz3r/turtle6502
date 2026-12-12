@@ -49,6 +49,7 @@ export class Machine<C extends Chip = TurtleChip> implements Bus {
     // Without a definition, C is the default TurtleChip.
     this.def = def ?? (TURTLE_CHIP as unknown as ChipDef<C>)
     this.chip = this.def.create()
+    this.chip.attach?.(this.ram)
     this.ioBase = this.def.ioBase & 0xff00
   }
 
