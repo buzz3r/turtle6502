@@ -2543,6 +2543,7 @@ right:
   {
     id: 'pixel-sprite',
     chip: 'pixel',
+    lessonId: 'pixel-chip',
     lesson: 'Pixel Chip · Sprites',
     title: 'A first sprite',
     learn: 'Draw a sprite on the Pixel Chip: point it at its data, place it and draw it.',
@@ -2588,6 +2589,7 @@ ship:
   {
     id: 'pixel-hex',
     chip: 'pixel',
+    lessonId: 'pixel-chip',
     lesson: 'Pixel Chip · The font',
     title: 'Show a number',
     learn: 'Split a byte into its two hex digits and draw them with the built-in font.',
@@ -2636,6 +2638,7 @@ score:
   {
     id: 'pixel-paddle',
     chip: 'pixel',
+    lessonId: 'pixel-chip',
     lesson: 'Pixel Chip · The keypad',
     title: 'Move with the keypad',
     learn: 'Read the keys held, and move a sprite by erasing it and drawing it again with XOR.',
@@ -2740,6 +2743,7 @@ paddle:
   {
     id: 'pixel-game',
     chip: 'pixel',
+    lessonId: 'pixel-chip',
     lesson: 'Pixel Chip · A game',
     title: 'Sandbox: catch the blocks',
     learn: 'Free play: a small game with sprites, collisions, the keypad, the font, the timers and sound.',

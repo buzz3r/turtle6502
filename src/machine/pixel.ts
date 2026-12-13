@@ -18,6 +18,11 @@ export const SCREEN_SIZE = BYTES_PER_ROW * PIXEL_H
 export const FONT_DATA = 0x0300
 export const FONT_HEIGHT = 5
 
+/** The address of the byte that holds pixel (x, y): SCREEN + y × 8 + x ÷ 8. */
+export const pixelAddress = (x: number, y: number) => SCREEN + y * BYTES_PER_ROW + (x >> 3)
+/** The bit of pixel x in its byte: bit 7 is the leftmost pixel. */
+export const pixelMask = (x: number) => 0x80 >> (x & 7)
+
 const FONT = [
   0xf0, 0x90, 0x90, 0x90, 0xf0, // 0
   0x20, 0x60, 0x20, 0x20, 0x70, // 1
@@ -116,7 +121,7 @@ export class PixelChip implements Chip {
   }
 
   pixel(x: number, y: number): boolean {
-    return (this.ram[SCREEN + y * BYTES_PER_ROW + (x >> 3)] & (0x80 >> (x & 7))) !== 0
+    return (this.ram[pixelAddress(x, y)] & pixelMask(x)) !== 0
   }
 
   /** Press or release key 0–15 of the keypad. */

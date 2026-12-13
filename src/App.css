@@ -750,6 +750,111 @@ main.lesson-page {
 .irq-widget-line.is-waiting {
   color: var(--accent);
 }
+/* The Pixel Chip lesson: the screen as memory, and the sprite playground */
+.pixel-widget {
+  margin: 0 0 16px;
+  padding: 14px;
+  background: var(--panel);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  font-size: 13px;
+}
+.pixel-grid {
+  display: block;
+  width: 100%;
+  max-width: 512px;
+  aspect-ratio: 2;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.pixel-grid.is-clickable {
+  cursor: pointer;
+}
+.pixel-grid-row {
+  stroke: rgba(255, 255, 255, 0.04);
+  stroke-width: 0.05;
+}
+.pixel-grid-byte {
+  stroke: rgba(255, 255, 255, 0.14);
+  stroke-width: 0.08;
+}
+.pixel-grid-selected {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 0.18;
+}
+.pixel-widget-out {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.bit-mark {
+  color: var(--accent);
+  font-weight: 700;
+}
+.sprite-widget {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 16px 22px;
+}
+.sprite-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sprite-cells {
+  display: grid;
+  grid-template-columns: repeat(8, 18px);
+  gap: 2px;
+}
+.sprite-cell {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 3px;
+  background: #10121b;
+  border: 1px solid var(--border);
+  cursor: pointer;
+}
+.sprite-cell.is-on {
+  background: #e8f0e0;
+  border-color: #e8f0e0;
+}
+.sprite-bytes {
+  margin: 0;
+  font: 12px/18px var(--mono);
+}
+.sprite-rows {
+  display: flex;
+  gap: 12px;
+}
+.sprite-screen {
+  flex: 1;
+  min-width: 300px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.sprite-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+.sprite-controls input {
+  width: 56px;
+}
+.sprite-collide {
+  font-weight: 600;
+  color: var(--muted);
+}
+.sprite-collide.is-hit {
+  color: var(--accent);
+}
 .diagram-steps {
   margin: 0 0 16px;
   padding: 12px 14px 4px;

@@ -6,6 +6,7 @@ import { Branches } from './Branches'
 import { Indexed } from './Indexed'
 import { Indirect } from './Indirect'
 import { Interrupts } from './Interrupts'
+import { PixelChipLesson } from './PixelChip'
 import { ShiftRotate } from './ShiftRotate'
 import { SignedNumbers } from './SignedNumbers'
 import { Subroutines } from './Subroutines'
@@ -89,6 +90,14 @@ export const LESSONS: Lesson[] = [
     summary:
       'Let the hardware call your code: the IRQ vector, the Turtle Chip’s events, handlers that acknowledge and save registers, the timer, chaining handlers and the NMI.',
     Content: Interrupts,
+  },
+  {
+    id: 'pixel-chip',
+    topic: 'Pixel Chip',
+    title: 'The Pixel Chip',
+    summary:
+      'A screen for games: the screen as memory, sprites drawn with XOR, collisions, the hex font, the keypad, and timers and sound.',
+    Content: PixelChipLesson,
   },
 ]
 
