@@ -370,24 +370,31 @@ main {
   margin-top: 8px;
 }
 
-/* On narrower screens only the rail takes a column; the open menu floats over the page. */
+/* On narrower screens only the rail takes a column; the open menu floats over the page.
+   It has no scrollbar of its own: it is part of the page, so the page's scrollbar moves
+   both. It starts where the page was scrolled to when it opened (--side-top) and reaches
+   down to the bottom of the page, or further if its content is longer. */
 @media (max-width: 1400px) {
+  main:has(> .side.open) {
+    position: relative;
+  }
   .side.open {
     width: auto;
-    position: sticky;
-    top: 16px;
+    align-self: stretch;
   }
   .side.open .side-rail {
     display: flex;
+    align-self: flex-start;
+    position: sticky;
+    top: 16px;
   }
   .side-body {
-    position: fixed;
-    top: 0;
+    position: absolute;
+    top: var(--side-top, 0px);
     right: 0;
-    bottom: 0;
+    min-height: calc(100% - var(--side-top, 0px));
     z-index: 20;
     width: 350px;
-    overflow-y: auto;
     padding: 12px;
     background: var(--bg);
     border-left: 1px solid var(--border);

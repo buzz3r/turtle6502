@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { loadJson, STORAGE } from '../storage'
 
 export type SideSection = {
@@ -51,17 +51,30 @@ export function SidePanel({ sections }: { sections: SideSection[] }) {
     return () => window.removeEventListener('keydown', onKey)
   }, [open])
 
-  const setOpen = (value: boolean) => setState((s) => ({ ...s, open: value }))
+  // Where the floating menu starts, measured from the top of its container: the part
+  // of the page in view when it opened. It scrolls with the page from there.
+  const asideRef = useRef<HTMLElement>(null)
+  const [top, setTop] = useState(0)
+  const placeInView = () => {
+    const container = asideRef.current?.parentElement
+    setTop(container ? Math.max(0, -container.getBoundingClientRect().top) : 0)
+  }
+
+  const setOpen = (value: boolean) => {
+    if (value) placeInView()
+    setState((s) => ({ ...s, open: value }))
+  }
   const toggleSection = (id: string) =>
     setState((s) => ({ ...s, collapsed: { ...s.collapsed, [id]: !s.collapsed[id] } }))
   /** From the rail: open the menu with this section expanded. */
   const show = (id: string) => {
+    if (!open) placeInView()
     setState((s) => ({ open: true, collapsed: { ...s.collapsed, [id]: false } }))
     setScrollTo(id)
   }
 
   return (
-    <aside className={`side ${open ? 'open' : 'closed'}`}>
+    <aside ref={asideRef} className={`side ${open ? 'open' : 'closed'}`}>
       <div className="side-rail">
         <button className="side-toggle" onClick={() => setOpen(true)} aria-expanded={open} title="Show side menu">
           «
@@ -73,7 +86,7 @@ export function SidePanel({ sections }: { sections: SideSection[] }) {
         ))}
       </div>
 
-      <div className="side-body" hidden={!open}>
+      <div className="side-body" hidden={!open} style={{ '--side-top': `${top}px` } as CSSProperties}>
         <div className="side-bar">
           <button className="side-toggle" onClick={() => setOpen(false)} aria-expanded={open} title="Hide side menu">
             »
