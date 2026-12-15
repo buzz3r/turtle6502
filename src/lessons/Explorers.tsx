@@ -1,7 +1,7 @@
-import { useState } from 'react'
-import { assemble } from '../asm/assembler'
+import { useEffect, useState } from 'react'
+import { emptyProgram, type AsmResult } from '../cc65/program'
 import { MODE_NAMES, OPCODES, type Mode } from '../emu/opcodes'
-import { PREDEFINED_SYMBOLS } from '../machine/turtle'
+import { assembleProgram } from '../exercises/check'
 import { branchOffset, hex2, hex4, resolve } from './address'
 import { AddressFlow, ByteBoxes, type ByteBox } from './AddressGraphics'
 
@@ -19,17 +19,29 @@ function operandLabels(mode: Mode): string[] {
 
 // --- Encoding explorer --------------------------------------------------------
 
-const ENCODING_EXAMPLES = ['nop', 'asl a', 'inc $34', 'lda #$34', 'lda $34', 'lda $1234', 'lda $1234,x', 'lda ($34),y', 'jmp ($0314)']
+export const ENCODING_EXAMPLES = ['nop', 'asl a', 'inc $34', 'lda #$34', 'lda $34', 'lda $1234', 'lda $1234,x', 'lda ($34),y', 'jmp ($0314)']
 
 /** Type an instruction, see its bytes, address mode and timing. */
 export function EncodingExplorer({ initial = 'lda $1234,x' }: { initial?: string }) {
   const [text, setText] = useState(initial)
-  const result = assemble(`    ${text}\n`, { predefined: PREDEFINED_SYMBOLS })
-  const bytes = result.ok ? result.segments.flatMap((s) => s.bytes) : []
+  // ca65 assembles in the background; until it answers, the last result stays.
+  const [result, setResult] = useState<AsmResult | null>(null)
+  useEffect(() => {
+    let cancelled = false
+    assembleProgram(`    ${text}\n`).then(
+      (r) => !cancelled && setResult(r),
+      (e) => !cancelled && setResult(emptyProgram([{ line: 0, message: `ca65 could not be loaded (${e})` }])),
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [text])
+  const bytes = result?.ok ? result.segments.flatMap((s) => s.bytes) : []
   const info = bytes.length ? OPCODES[bytes[0]] : undefined
 
   let body
   if (!text.trim()) body = <p className="muted">Type an instruction.</p>
+  else if (!result) body = <p className="muted">Loading ca65…</p>
   else if (!result.ok) body = <p className="ex-error">{result.errors[0]?.message}</p>
   else if (!info) body = <p className="muted">That's data, not an instruction.</p>
   else {

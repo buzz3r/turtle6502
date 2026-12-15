@@ -5,8 +5,8 @@ import { EXERCISES } from '../exercises/exercises'
 import { Machine } from '../machine/machine'
 import { PIXEL_CHIP, PIXEL_SYMBOLS, SCREEN, pixelAddress, pixelMask } from '../machine/pixel'
 
-const run = (source: string) => {
-  const program = assembleProgram(source, PIXEL_CHIP)
+const run = async (source: string) => {
+  const program = await assembleProgram(source, PIXEL_CHIP)
   expect(program.errors).toEqual([])
   const m = new Machine(PIXEL_CHIP)
   m.load(program)
@@ -23,17 +23,17 @@ describe('The Pixel Chip lesson', () => {
     expect(pixel.filter((e) => e.lessonId !== 'pixel-chip').map((e) => e.id)).toEqual([])
   })
 
-  it('finds pixel (x, y) in byte SCREEN + y × 8 + x ÷ 8, bit 7 − (x mod 8)', () => {
+  it('finds pixel (x, y) in byte SCREEN + y × 8 + x ÷ 8, bit 7 − (x mod 8)', async () => {
     expect(pixelAddress(0, 0)).toBe(SCREEN)
     expect(pixelAddress(13, 2)).toBe(SCREEN + 2 * 8 + 1)
     expect(pixelAddress(63, 31)).toBe(SCREEN + 255)
     expect(pixelMask(13)).toBe(0b00000100) // 13 mod 8 = 5 from the left: bit 2
-    const m = run(`lda #%00000100\nsta SCREEN+${2 * 8 + 1}\nbrk`)
+    const m = await run(`lda #%00000100\nsta SCREEN+${2 * 8 + 1}\nbrk`)
     expect(m.chip.pixel(13, 2)).toBe(true)
   })
 
-  it('lights the top-left pixel and row 1 with the stores in "The screen is memory"', () => {
-    const m = run(`
+  it('lights the top-left pixel and row 1 with the stores in "The screen is memory"', async () => {
+    const m = await run(`
     lda #%10000000
     sta SCREEN
     lda #$FF
@@ -49,8 +49,8 @@ row:
     expect(m.chip.pixel(0, 2)).toBe(false)
   })
 
-  it('shows the high digit with four LSR and FONT', () => {
-    const m = run(`
+  it('shows the high digit with four LSR and FONT', async () => {
+    const m = await run(`
     lda #$3C
     lsr
     lsr

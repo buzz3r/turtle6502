@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest'
+import { beforeAll, describe, expect, it } from 'vitest'
+import type { AsmResult } from '../cc65/program'
 import { CYCLES_PER_FRAME } from '../machine/chip'
 import { Machine } from '../machine/machine'
 import { PIXEL_CHIP } from '../machine/pixel'
@@ -17,37 +18,41 @@ const firstLit = (screen: Uint8Array, y: number) => {
 describe('frame-limited exercises', () => {
   const ex = find('pixel-paddle')
 
-  it('apply the scripted keys: → for 30 frames stops at the edge (56), then ← for 10 frames', () => {
-    expect(firstLit(goalOf(ex) as Uint8Array, 30)).toBe(46)
+  it('apply the scripted keys: → for 30 frames stops at the edge (56), then ← for 10 frames', async () => {
+    expect(firstLit((await goalOf(ex)) as Uint8Array, 30)).toBe(46)
   })
 
-  it("don't require the program to stop", () => {
-    const result = checkExercise(ex, ex.solution!)
+  it("don't require the program to stop", async () => {
+    const result = await checkExercise(ex, ex.solution!)
     expect(result.passed).toBe(true)
     expect(result.items[0].text).toBe('Ran for 120 frames.')
   })
 
-  it('notice a paddle that moves at the wrong speed', () => {
+  it('notice a paddle that moves at the wrong speed', async () => {
     const twice = ex.solution!.replaceAll('    dec px\n', '    dec px\n    dec px\n').replaceAll('    inc px\n', '    inc px\n    inc px\n')
-    const result = checkExercise(ex, twice)
+    const result = await checkExercise(ex, twice)
     expect(result.passed).toBe(false)
     expect(result.items.find((i) => !i.ok)?.text).toMatch(/^The screen doesn't match yet/)
   })
 
-  it('still fail a program that crashes', () => {
-    const result = checkExercise(ex, '    .byte $02\n')
+  it('still fail a program that crashes', async () => {
+    const result = await checkExercise(ex, '    .byte $02\n')
     expect(result.passed).toBe(false)
-    expect(runExercise(ex, assembleProgram('    .byte $02\n', PIXEL_CHIP)).machine.halted?.reason).toBe('illegal')
+    expect(runExercise(ex, await assembleProgram('    .byte $02\n', PIXEL_CHIP)).machine.halted?.reason).toBe('illegal')
   })
 })
 
 describe('the catch-the-blocks game', () => {
   const ex = find('pixel-game')
   const ZP = { px: 0x10, bx: 0x11, score: 0x13, lives: 0x14 }
+  let program: AsmResult
+  beforeAll(async () => {
+    program = await assembleProgram(ex.starter, PIXEL_CHIP)
+  })
 
   function play(frames: number, steer: boolean) {
     const m = new Machine(PIXEL_CHIP)
-    m.load(assembleProgram(ex.starter, PIXEL_CHIP))
+    m.load(program)
     const start = m.cpu.cycles
     for (let f = 0; f < frames && !m.halted; f++) {
       if (steer) {

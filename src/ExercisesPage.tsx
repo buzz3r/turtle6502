@@ -1,10 +1,10 @@
-import { goalOf } from './exercises/check'
 import { chipIdOf } from './exercises/chips'
 import { EXERCISES, type Exercise } from './exercises/exercises'
 import { findLesson, lessonsByTopic } from './lessons/lessons'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
 import { VIEWS } from './ui/chipViews'
 import { PageHeader } from './ui/PageHeader'
+import { useGoal } from './ui/useGoal'
 
 /** /exercises: every exercise with what it teaches, linking to the editor. */
 export default function ExercisesPage() {
@@ -73,8 +73,9 @@ function exercisesByTopic() {
     .filter((g) => g.exercises.length > 0)
 }
 
-/** A small picture of the exercise's goal, drawn by its chip's view. */
+/** A small picture of the exercise's goal, drawn by its chip's view; empty until ca65 has assembled the solution. */
 function Preview({ ex }: { ex: Exercise }) {
   const { Preview } = VIEWS[chipIdOf(ex)]
-  return <Preview goal={goalOf(ex)} />
+  const goal = useGoal(ex)
+  return goal === undefined ? <svg className="preview" aria-hidden /> : <Preview goal={goal} />
 }

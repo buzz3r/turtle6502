@@ -45,19 +45,20 @@ lesson pages.
 | Path | What |
 |---|---|
 | `src/emu/` | Opcode table, disassembler and a cycle-counting NMOS 6502 |
-| `src/cc65/` | The real cc65 assembler and linker (ca65 + ld65, V2.19) compiled to WebAssembly, the linker configs `turtle.cfg` and `pixel.cfg`, and the code that runs them |
-| `src/asm/` | Built-in two-pass assembler with ca65-flavoured syntax (labels, `@local` labels, constants, `.byte/.word/.res/.asciiz/.org`, `<`/`>`). Used as a fallback and to compute exercise goals |
+| `src/cc65/` | The real cc65 assembler and linker (ca65 + ld65, V2.19) compiled to WebAssembly, the linker configs `turtle.cfg` and `pixel.cfg`, the code that runs them, and the assembled program type (`program.ts`) |
 | `src/machine/` | The `Chip` interface (`chip.ts`), the Turtle Chip and the Pixel Chip, the machine (RAM + CPU + one chip, the Turtle Chip by default) and drawing comparison |
 | `src/exercises/` | Exercises and the checker. Each exercise's goal is what its reference solution leaves on its chip (for the Turtle Chip: the drawing). `chips.ts` lists the chips an exercise can name with `chip:` and how each is graded |
 | `src/lessons/` | Lessons (`lessons.ts`), their content components, the shift diagram and the bit playground |
 | `src/ui/` | Editor, CPU/flags and zero page views, and each chip's screen, register panel and goal preview (`chipViews.tsx` maps a chip to them) |
 
-## Assemblers
+## Assembler
 
-The app assembles with **ca65 + ld65** by default; the header lets you switch
-to the built-in assembler. Turtle Chip registers are passed to ca65 with `-D`,
-so programs don't need an `.include`. ld65 links with `src/cc65/turtle.cfg` and
-writes a debug file, which provides the line numbers for the editor.
+Everything is assembled with **ca65 + ld65**: the editor, the checker, the
+exercise goals and the tests. The chip's registers are passed to ca65 with
+`-D`, so programs don't need an `.include`. ld65 links with the chip's config
+(`src/cc65/turtle.cfg` or `pixel.cfg`) and writes a debug file, which provides
+the line numbers for the editor. ca65 runs asynchronously, so a goal or a check
+result arrives a moment after it is asked for.
 
 The WebAssembly files are committed. To rebuild them (needs Docker):
 
@@ -66,14 +67,12 @@ scripts/build-cc65.sh
 ```
 
 It clones cc65 V2.19 into `.cc65-src` and compiles it with the
-`emscripten/emsdk` image. The tests run the real ca65 too, and check that it
-produces the same bytes as the built-in assembler for every exercise.
+`emscripten/emsdk` image.
 
 ## Machine
 
-- Programs load at `$0600`. With ca65, execution starts at the beginning of
-  the `CODE` segment (`$0600`); the built-in assembler starts at the first
-  instruction.
+- Programs load at `$0600`, and execution starts there: at the beginning of
+  the `CODE` segment.
 - `BRK`, or an `RTS` from the top level, stops the machine.
 - Turtle Chip registers (`FORWARD`, `BACK`, `TURN`, `PEN`, `COLOR`, `X_LO`,
   `X_HI`, `Y_POS`, `HEADING`, `STATUS`, `KEY`, `RANDOM`, `FRAME`,

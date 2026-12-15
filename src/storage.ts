@@ -4,7 +4,6 @@ export const STORAGE = {
   exercise: 'turtle6502.exercise',
   sources: 'turtle6502.sources',
   solved: 'turtle6502.solved',
-  assembler: 'turtle6502.assembler',
   side: 'turtle6502.side',
 }
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assembleProgram, checkExercise, checkProgram, goalOf, hasGoal, runProgram } from './check'
+import { assembleProgram, checkExercise, goalOf, goalShowsSomething, runProgram } from './check'
 import { CHIPS, chipOf } from './chips'
 import { EXERCISES, type Exercise } from './exercises'
 import { findLesson } from '../lessons/lessons'
@@ -29,42 +29,42 @@ describe('exercises', () => {
     describe(ex.id, () => {
       const chip = chipOf(ex).def
       if (ex.starterError) {
-        it('starter code fails to assemble as intended', () => {
-          const errors = assembleProgram(ex.starter, chip).errors
+        it('starter code fails to assemble as intended', async () => {
+          const { errors } = await assembleProgram(ex.starter, chip)
           expect(errors.length).toBeGreaterThan(0)
           expect(errors[0].message).toMatch(ex.starterError!)
         })
       } else {
-        it('starter code assembles', () => {
-          expect(assembleProgram(ex.starter, chip).errors).toEqual([])
+        it('starter code assembles', async () => {
+          expect((await assembleProgram(ex.starter, chip)).errors).toEqual([])
         })
       }
 
       if (!ex.solution) return
 
-      it('solution passes every check', () => {
-        const result = checkExercise(ex, ex.solution!)
+      it('solution passes every check', async () => {
+        const result = await checkExercise(ex, ex.solution!)
         expect(result.items.filter((i) => !i.ok)).toEqual([])
         expect(result.passed).toBe(true)
       })
 
-      it('solution draws something', () => {
-        expect(hasGoal(ex)).toBe(true)
+      it('solution draws something', async () => {
+        expect(goalShowsSomething(ex, await goalOf(ex))).toBe(true)
       })
 
-      it('starter code does not pass yet', () => {
-        expect(checkExercise(ex, ex.starter).passed).toBe(false)
+      it('starter code does not pass yet', async () => {
+        expect((await checkExercise(ex, ex.starter)).passed).toBe(false)
       })
     })
   }
 
-  it('reports endless loops', () => {
-    const result = checkExercise(EXERCISES[0], 'loop: jmp loop')
+  it('reports endless loops', async () => {
+    const result = await checkExercise(EXERCISES[0], 'loop: jmp loop')
     expect(result.passed).toBe(false)
     expect(result.items[0].text).toMatch(/endless loop/)
   })
 
-  it('polygons: rejects a loop that reloads registers every round', () => {
+  it('polygons: rejects a loop that reloads registers every round', async () => {
     const ex = EXERCISES.find((e) => e.id === 'polygons')!
     const withPolygon = (body: string) => ex.solution!.replace(/polygon:\n[\s\S]*$/, `polygon:\n${body}`)
     const reloading = withPolygon(
@@ -73,19 +73,19 @@ describe('exercises', () => {
     const keepsRegisters = withPolygon(
       '    lda side\nloop:\n    sta FORWARD\n    sty TURN\n    dex\n    bne loop\n    rts\n',
     )
-    const failed = checkExercise(ex, reloading).items.filter((i) => !i.ok)
+    const failed = (await checkExercise(ex, reloading)).items.filter((i) => !i.ok)
     expect(failed.map((i) => i.text)).toEqual([expect.stringMatching(/Cycles: \d+ \(limit 280\)/)])
-    expect(checkExercise(ex, keepsRegisters).passed).toBe(true)
+    expect((await checkExercise(ex, keepsRegisters)).passed).toBe(true)
   })
 
-  it('doubling-16: posts at 9 … 288, and only shifting the low byte puts the last one at 32', () => {
+  it('doubling-16: posts at 9 … 288, and only shifting the low byte puts the last one at 32', async () => {
     const ex = EXERCISES.find((e) => e.id === 'doubling-16')!
-    const postsAt = (source: string) => runProgram(source).machine.chip.segments.map((s) => s.x1)
-    expect(postsAt(ex.solution!)).toEqual([9, 18, 36, 72, 144, 288])
+    const postsAt = async (source: string) => (await runProgram(source)).machine.chip.segments.map((s) => s.x1)
+    expect(await postsAt(ex.solution!)).toEqual([9, 18, 36, 72, 144, 288])
 
     const lowByteOnly = ex.solution!.replace(/\n\s*rol posx\+1.*/, '')
-    expect(postsAt(lowByteOnly)).toEqual([9, 18, 36, 72, 144, 32])
-    expect(checkExercise(ex, lowByteOnly).passed).toBe(false)
+    expect(await postsAt(lowByteOnly)).toEqual([9, 18, 36, 72, 144, 32])
+    expect((await checkExercise(ex, lowByteOnly)).passed).toBe(false)
   })
 
   describe('interrupt-driven exercises', () => {
@@ -133,78 +133,60 @@ handler:
       solution: circle,
     }
 
-    it('grades a program that ends itself after counting frames', () => {
-      const result = checkExercise(ex, circle)
+    it('grades a program that ends itself after counting frames', async () => {
+      const result = await checkExercise(ex, circle)
       expect(result.passed).toBe(true)
       expect(result.items[0].text).toMatch(/^Finished after/)
-      expect(goalOf(ex) as Segment[]).toHaveLength(64)
+      expect((await goalOf(ex)) as Segment[]).toHaveLength(64)
     })
 
-    it('explains a handler that never clears its flag', () => {
+    it('explains a handler that never clears its flag', async () => {
       const forgetful = circle.replace('    sta IRQ_FLAGS   ; acknowledge\n', '')
-      const result = checkExercise(ex, forgetful)
+      const result = await checkExercise(ex, forgetful)
       expect(result.passed).toBe(false)
       expect(result.items[0].text).toMatch(/handler ran [\d,]+ times .* clear its event in IRQ_FLAGS/)
     })
 
-    it('still asks a program that never stops to finish', () => {
+    it('still asks a program that never stops to finish', async () => {
       const endless = circle.replace('    sei\n    brk\n', '    jmp wait\n')
-      expect(checkExercise(ex, endless).items[0].text).toMatch(/did not finish/)
+      expect((await checkExercise(ex, endless)).items[0].text).toMatch(/did not finish/)
     })
 
-    it('assembles the same with ca65, which knows the interrupt symbols too', async () => {
-      const { assembleWithCa65 } = await import('../cc65/cc65')
-      const ca65 = await assembleWithCa65(circle)
-      expect(ca65.errors).toEqual([])
-      expect(checkProgram(ex, ca65).passed).toBe(true)
-    })
-
-    it('explains an interrupt with no handler set', () => {
-      const result = checkExercise(ex, '    lda #IRQ_FRAME\n    sta IRQ_ENABLE\n    cli\nidle: jmp idle\n')
+    it('explains an interrupt with no handler set', async () => {
+      const result = await checkExercise(ex, '    lda #IRQ_FRAME\n    sta IRQ_ENABLE\n    cli\nidle: jmp idle\n')
       expect(result.items[0].text).toMatch(/vector at \$FFFE is empty/)
     })
 
-    it('stuck-in-handler: each of the two bugs has its own symptom', () => {
+    it('stuck-in-handler: each of the two bugs has its own symptom', async () => {
       const stuck = EXERCISES.find((e) => e.id === 'stuck-in-handler')!
-      expect(checkExercise(stuck, stuck.starter).items[0].text).toMatch(/clear its event in IRQ_FLAGS/)
+      expect((await checkExercise(stuck, stuck.starter)).items[0].text).toMatch(/clear its event in IRQ_FLAGS/)
       // Acknowledged, but X still not saved: it finishes with a wrong drawing.
       const ackOnly = stuck.starter.replace(
         '    stx color\n    rti',
         '    stx color\n    lda #IRQ_FRAME\n    sta IRQ_FLAGS\n    rti',
       )
-      const result = checkExercise(stuck, ackOnly)
+      const result = await checkExercise(stuck, ackOnly)
       expect(result.items[0].text).toMatch(/^Finished/)
       expect(result.items[1].text).toMatch(/drawing doesn't match/)
     })
 
-    it('pass-it-on: a handler that ends with RTI instead of passing it on leaves the event unacknowledged', () => {
+    it('pass-it-on: a handler that ends with RTI instead of passing it on leaves the event unacknowledged', async () => {
       const pass = EXERCISES.find((e) => e.id === 'pass-it-on')!
       const selfish = pass.solution!.replace('    jmp (old_vector)', '    rti')
-      expect(checkExercise(pass, selfish).items[0].text).toMatch(/clear its event in IRQ_FLAGS/)
+      expect((await checkExercise(pass, selfish)).items[0].text).toMatch(/clear its event in IRQ_FLAGS/)
     })
 
-    it.each(['first-interrupt', 'tick-tock', 'stuck-in-handler', 'two-things', 'bounce', 'pass-it-on', 'jump-table'])(
-      '%s: the solution passes with ca65 too',
-      async (id) => {
-        const { assembleWithCa65 } = await import('../cc65/cc65')
-        const ex = EXERCISES.find((e) => e.id === id)!
-        const ca65 = await assembleWithCa65(ex.solution!)
-        expect(ca65.errors).toEqual([])
-        expect(checkProgram(ex, ca65).items.filter((i) => !i.ok)).toEqual([])
-      },
-    )
-
-    it('tick-tock: a timer that is not restarted gives one tick and never finishes', () => {
+    it('tick-tock: a timer that is not restarted gives one tick and never finishes', async () => {
       const tick = EXERCISES.find((e) => e.id === 'tick-tock')!
       const once = tick.solution!.replace('    lda #15\n    sta TIMER\n    lda #IRQ_TIMER\n    sta IRQ_FLAGS', '    lda #IRQ_TIMER\n    sta IRQ_FLAGS')
-      expect(checkExercise(tick, once).items[0].text).toMatch(/did not finish/)
+      expect((await checkExercise(tick, once)).items[0].text).toMatch(/did not finish/)
     })
   })
 
-  it('reports byte limits', () => {
+  it('reports byte limits', async () => {
     const ex = EXERCISES.find((e) => e.id === 'loop-square')!
     const unrolled = `lda #1\nsta PEN\n${'lda #60\nsta FORWARD\nlda #64\nsta TURN\n'.repeat(4)}brk`
-    const result = checkExercise(ex, unrolled)
+    const result = await checkExercise(ex, unrolled)
     expect(result.passed).toBe(false)
     expect(result.items.find((i) => !i.ok)?.text).toMatch(/Program size: \d+ bytes \(limit 24\)/)
   })

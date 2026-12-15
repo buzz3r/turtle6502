@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { assemble } from '../asm/assembler'
+import { assembleProgram } from '../exercises/check'
 import { CYCLES_PER_FRAME } from './chip'
 import { Machine } from './machine'
 import { FONT_DATA, PIXEL_CHIP, PIXEL_IRQ, PIXEL_SYMBOLS, SCREEN, type PixelChip } from './pixel'
 
 const S = PIXEL_SYMBOLS
 
-function machine(source = 'brk') {
+async function machine(source = 'brk') {
   const m = new Machine(PIXEL_CHIP)
-  m.load(assemble(source, { predefined: PIXEL_SYMBOLS }))
+  m.load(await assembleProgram(source, PIXEL_CHIP))
   return m
 }
 
@@ -33,16 +33,16 @@ function draw(m: Machine<PixelChip>, x: number, y: number, addr: number, n: numb
 }
 
 describe('Pixel Chip', () => {
-  it('puts the font into RAM and clears the screen on reset', () => {
-    const m = machine()
+  it('puts the font into RAM and clears the screen on reset', async () => {
+    const m = await machine()
     m.ram[SCREEN + 5] = 0xff
     m.reset()
     expect(m.ram[SCREEN + 5]).toBe(0)
     expect([...m.ram.slice(FONT_DATA, FONT_DATA + 5)]).toEqual([0xf0, 0x90, 0x90, 0x90, 0xf0])
   })
 
-  it('draws a sprite with XOR, across a byte boundary, and reports collisions', () => {
-    const m = machine()
+  it('draws a sprite with XOR, across a byte boundary, and reports collisions', async () => {
+    const m = await machine()
     m.ram.set([0b11000011, 0b00111100], 0x1000)
     draw(m, 4, 1, 0x1000, 2)
     expect(rows(m.chip, 1, 2, 0, 15)).toEqual(['....##....##....', '......####......'])
@@ -53,8 +53,8 @@ describe('Pixel Chip', () => {
     expect(m.peek(S.COLLIDE)).toBe(1)
   })
 
-  it('cuts off pixels past the right and bottom edges, and wraps the start position', () => {
-    const m = machine()
+  it('cuts off pixels past the right and bottom edges, and wraps the start position', async () => {
+    const m = await machine()
     m.ram.set([0xff, 0xff, 0xff], 0x1000)
     draw(m, 60, 30, 0x1000, 3)
     expect(rows(m.chip, 30, 31, 56, 63)).toEqual(['....####', '....####'])
@@ -64,8 +64,8 @@ describe('Pixel Chip', () => {
     expect(rows(m.chip, 1, 1, 0, 11)).toEqual(['..########..'])
   })
 
-  it('points the sprite at a hex digit with FONT', () => {
-    const m = machine()
+  it('points the sprite at a hex digit with FONT', async () => {
+    const m = await machine()
     m.write(S.FONT, 0x0c)
     expect(m.peek(S.SPR_LO) | (m.peek(S.SPR_HI) << 8)).toBe(FONT_DATA + 12 * 5)
     m.write(S.SPR_X, 0)
@@ -74,8 +74,8 @@ describe('Pixel Chip', () => {
     expect(rows(m.chip, 0, 4, 0, 4)).toEqual(['####.', '#....', '#....', '#....', '####.'])
   })
 
-  it('keeps the keys held in KEYS_LO/KEYS_HI and the last key pressed in KEY', () => {
-    const m = machine()
+  it('keeps the keys held in KEYS_LO/KEYS_HI and the last key pressed in KEY', async () => {
+    const m = await machine()
     m.chip.setKey(4, true)
     m.chip.setKey(0xb, true)
     expect(m.peek(S.KEYS_LO)).toBe(0x10)
@@ -87,8 +87,8 @@ describe('Pixel Chip', () => {
     expect(m.chip.irqFlags & PIXEL_IRQ.IRQ_KEY).toBeTruthy()
   })
 
-  it('counts DELAY and SOUND down once per frame; DELAY reaching 0 flags IRQ_TIMER', () => {
-    const m = machine('loop: jmp loop')
+  it('counts DELAY and SOUND down once per frame; DELAY reaching 0 flags IRQ_TIMER', async () => {
+    const m = await machine('loop: jmp loop')
     m.write(S.DELAY, 2)
     m.write(S.SOUND, 3)
     m.runCycles(CYCLES_PER_FRAME + 10)
@@ -101,8 +101,8 @@ describe('Pixel Chip', () => {
     expect([m.peek(S.DELAY), m.peek(S.SOUND)]).toEqual([0, 0])
   })
 
-  it('lets programs draw and read the screen with plain stores', () => {
-    const m = machine('lda #$81\nsta SCREEN+8\nlda #<FONT_DATA\nsta SPR_LO\nlda #>FONT_DATA\nsta SPR_HI\nlda #5\nsta DRAW\nbrk')
+  it('lets programs draw and read the screen with plain stores', async () => {
+    const m = await machine('lda #$81\nsta SCREEN+8\nlda #<FONT_DATA\nsta SPR_LO\nlda #>FONT_DATA\nsta SPR_HI\nlda #5\nsta DRAW\nbrk')
     m.runCycles(1000)
     // Row 1 was #......# ($81); the glyph's row #..#.... XORs its left pixel off.
     expect(rows(m.chip, 0, 1, 0, 7)).toEqual(['####....', '...#...#'])

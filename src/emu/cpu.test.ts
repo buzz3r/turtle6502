@@ -2,37 +2,37 @@ import { describe, expect, it } from 'vitest'
 import { runProgram } from '../exercises/check'
 import { Cpu, FLAG, type Bus } from './cpu'
 
-const run = (source: string) => {
-  const r = runProgram(source)
+const run = async (source: string) => {
+  const r = await runProgram(source)
   expect(r.program.errors).toEqual([])
   expect(r.finished).toBe(true)
   return r.machine
 }
 
 describe('Cpu', () => {
-  it('loads set N and Z', () => {
-    const { cpu } = run('lda #0\nbrk')
+  it('loads set N and Z', async () => {
+    const { cpu } = await run('lda #0\nbrk')
     expect(cpu.flag(FLAG.Z)).toBe(true)
     expect(cpu.flag(FLAG.N)).toBe(false)
-    const m2 = run('lda #$80\nbrk')
+    const m2 = await run('lda #$80\nbrk')
     expect(m2.cpu.flag(FLAG.N)).toBe(true)
     expect(m2.cpu.flag(FLAG.Z)).toBe(false)
   })
 
-  it('adds with carry and overflow', () => {
-    let { cpu } = run('clc\nlda #$ff\nadc #1\nbrk')
+  it('adds with carry and overflow', async () => {
+    let { cpu } = await run('clc\nlda #$ff\nadc #1\nbrk')
     expect(cpu.a).toBe(0)
     expect(cpu.flag(FLAG.C)).toBe(true)
     expect(cpu.flag(FLAG.Z)).toBe(true)
-    ;({ cpu } = run('clc\nlda #$7f\nadc #1\nbrk'))
+    ;({ cpu } = await run('clc\nlda #$7f\nadc #1\nbrk'))
     expect(cpu.a).toBe(0x80)
     expect(cpu.flag(FLAG.V)).toBe(true)
-    ;({ cpu } = run('sec\nlda #1\nadc #1\nbrk'))
+    ;({ cpu } = await run('sec\nlda #1\nadc #1\nbrk'))
     expect(cpu.a).toBe(3)
   })
 
-  it('does 16-bit addition through the carry', () => {
-    const m = run(`
+  it('does 16-bit addition through the carry', async () => {
+    const m = await run(`
       clc
       lda #$ff
       adc #$01
@@ -45,38 +45,38 @@ describe('Cpu', () => {
     expect(m.ram[0x11]).toBe(0x13)
   })
 
-  it('subtracts with borrow', () => {
-    let { cpu } = run('sec\nlda #5\nsbc #3\nbrk')
+  it('subtracts with borrow', async () => {
+    let { cpu } = await run('sec\nlda #5\nsbc #3\nbrk')
     expect(cpu.a).toBe(2)
     expect(cpu.flag(FLAG.C)).toBe(true)
-    ;({ cpu } = run('sec\nlda #3\nsbc #5\nbrk'))
+    ;({ cpu } = await run('sec\nlda #3\nsbc #5\nbrk'))
     expect(cpu.a).toBe(0xfe)
     expect(cpu.flag(FLAG.C)).toBe(false)
-    ;({ cpu } = run('clc\nlda #5\nsbc #3\nbrk'))
+    ;({ cpu } = await run('clc\nlda #5\nsbc #3\nbrk'))
     expect(cpu.a).toBe(1)
   })
 
-  it('supports decimal mode', () => {
-    let { cpu } = run('sed\nclc\nlda #$09\nadc #$01\nbrk')
+  it('supports decimal mode', async () => {
+    let { cpu } = await run('sed\nclc\nlda #$09\nadc #$01\nbrk')
     expect(cpu.a).toBe(0x10)
-    ;({ cpu } = run('sed\nclc\nlda #$99\nadc #$01\nbrk'))
+    ;({ cpu } = await run('sed\nclc\nlda #$99\nadc #$01\nbrk'))
     expect(cpu.a).toBe(0x00)
     expect(cpu.flag(FLAG.C)).toBe(true)
-    ;({ cpu } = run('sed\nsec\nlda #$10\nsbc #$01\nbrk'))
+    ;({ cpu } = await run('sed\nsec\nlda #$10\nsbc #$01\nbrk'))
     expect(cpu.a).toBe(0x09)
   })
 
-  it('compares unsigned', () => {
-    let { cpu } = run('lda #5\ncmp #5\nbrk')
+  it('compares unsigned', async () => {
+    let { cpu } = await run('lda #5\ncmp #5\nbrk')
     expect(cpu.flag(FLAG.Z)).toBe(true)
     expect(cpu.flag(FLAG.C)).toBe(true)
-    ;({ cpu } = run('lda #4\ncmp #5\nbrk'))
+    ;({ cpu } = await run('lda #4\ncmp #5\nbrk'))
     expect(cpu.flag(FLAG.C)).toBe(false)
     expect(cpu.flag(FLAG.N)).toBe(true)
   })
 
-  it('shifts and rotates through the carry', () => {
-    const m = run(`
+  it('shifts and rotates through the carry', async () => {
+    const m = await run(`
       lda #$81
       asl a       ; $02, C=1
       sta $10
@@ -91,20 +91,20 @@ describe('Cpu', () => {
     expect([m.ram[0x10], m.ram[0x11], m.ram[0x12]]).toEqual([0x02, 0x01, 0x80])
   })
 
-  it('loops with DEX/BNE', () => {
-    const m = run('ldx #10\nldy #0\nloop: iny\ndex\nbne loop\nbrk')
+  it('loops with DEX/BNE', async () => {
+    const m = await run('ldx #10\nldy #0\nloop: iny\ndex\nbne loop\nbrk')
     expect(m.cpu.y).toBe(10)
     expect(m.cpu.x).toBe(0)
   })
 
-  it('calls subroutines and returns from the top level', () => {
-    const r = runProgram('jsr sub\nrts\nsub: lda #42\nrts')
+  it('calls subroutines and returns from the top level', async () => {
+    const r = await runProgram('jsr sub\nrts\nsub: lda #42\nrts')
     expect(r.machine.cpu.a).toBe(42)
     expect(r.machine.halted?.reason).toBe('rts')
   })
 
-  it('uses (zp),Y pointers', () => {
-    const m = run(`
+  it('uses (zp),Y pointers', async () => {
+    const m = await run(`
       lda #<data
       sta $fb
       lda #>data
@@ -116,8 +116,8 @@ data: .byte 10, 20, 30`)
     expect(m.cpu.a).toBe(30)
   })
 
-  it('uses (zp,X) pointers', () => {
-    const m = run(`
+  it('uses (zp,X) pointers', async () => {
+    const m = await run(`
       lda #<data
       sta $12
       lda #>data
@@ -129,8 +129,8 @@ data: .byte 99`)
     expect(m.cpu.a).toBe(99)
   })
 
-  it('wraps zero page indexing', () => {
-    const m = run('lda #7\nsta $10\nldx #$20\nlda $f0,x\nbrk')
+  it('wraps zero page indexing', async () => {
+    const m = await run('lda #7\nsta $10\nldx #$20\nlda $f0,x\nbrk')
     expect(m.cpu.a).toBe(7)
   })
 
@@ -168,8 +168,8 @@ data: .byte 99`)
     expect(cpu.step()).toBe(3)
   })
 
-  it('handles the stack and status pushes', () => {
-    const m = run('sec\nphp\nclc\nplp\nlda #5\npha\nlda #0\npla\nbrk')
+  it('handles the stack and status pushes', async () => {
+    const m = await run('sec\nphp\nclc\nplp\nlda #5\npha\nlda #0\npla\nbrk')
     expect(m.cpu.flag(FLAG.C)).toBe(true)
     expect(m.cpu.a).toBe(5)
   })

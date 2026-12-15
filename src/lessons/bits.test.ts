@@ -9,11 +9,11 @@ const allBytes = Array.from(
 ).join('\n')
 
 describe('shift', () => {
-  it('matches the emulated 6502 for every op, value and carry', () => {
+  it('matches the emulated 6502 for every op, value and carry', async () => {
     for (const op of ['ASL', 'LSR', 'ROL', 'ROR'] as ShiftOp[]) {
       for (const carry of [0, 1] as const) {
         // Shift every byte value in a table in memory, and record each carry.
-        const { machine, finished } = runProgram(`
+        const { machine, finished } = await runProgram(`
     ldx #0
 loop:
     ${carry ? 'sec' : 'clc'}

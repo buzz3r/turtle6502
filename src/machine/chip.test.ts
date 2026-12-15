@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { assemble } from '../asm/assembler'
+import { assembleProgram } from '../exercises/check'
 import type { Chip, ChipDef } from './chip'
 import { Machine } from './machine'
 import { IO_BASE, TURTLE_CHIP, TurtleChip } from './turtle'
@@ -41,13 +41,13 @@ const LATCH: ChipDef<LatchChip> = {
   name: 'Latch',
   ioBase: 0xc000,
   symbols: { LATCH: 0xc000, COUNT: 0xc001, RAISE: 0xc002 },
-  linkerConfig: '',
+  linkerConfig: TURTLE_CHIP.linkerConfig,
   create: () => new LatchChip(),
 }
 
-const run = (source: string) => {
+const run = async (source: string) => {
   const m = new Machine(LATCH)
-  m.load(assemble(source, { predefined: LATCH.symbols }))
+  m.load(await assembleProgram(source, LATCH))
   m.runCycles(10_000)
   return m
 }
@@ -59,29 +59,29 @@ describe('Machine with another chip', () => {
     expect(m.def).toBe(TURTLE_CHIP)
   })
 
-  it("routes the chip's page to the chip and everything else to RAM", () => {
-    const m = run('lda #42\nsta LATCH\nlda #7\nsta $D000\nbrk')
+  it("routes the chip's page to the chip and everything else to RAM", async () => {
+    const m = await run('lda #42\nsta LATCH\nlda #7\nsta $D000\nbrk')
     expect(m.chip.latch).toBe(42)
     expect(m.ram[0xc000]).toBe(0)
     expect(m.ram[IO_BASE]).toBe(7) // $D000 is plain RAM here
     expect(m.peek(0xc000)).toBe(42)
   })
 
-  it('reads with side effects for the CPU, without them for peek', () => {
-    const m = run('lda COUNT\nlda COUNT\nsta $10\nbrk')
+  it('reads with side effects for the CPU, without them for peek', async () => {
+    const m = await run('lda COUNT\nlda COUNT\nsta $10\nbrk')
     expect(m.ram[0x10]).toBe(2)
     expect(m.peek(0xc001)).toBe(2)
     expect(m.chip.reads).toBe(2)
   })
 
-  it('ticks the chip and resets it with the machine', () => {
-    const m = run('nop\nnop\nbrk')
+  it('ticks the chip and resets it with the machine', async () => {
+    const m = await run('nop\nnop\nbrk')
     expect(m.chip.cycles).toBe(m.cpu.cycles)
     m.reset()
     expect(m.chip.cycles).toBe(0)
   })
 
-  it("takes an IRQ from the chip's IRQ line", () => {
+  it("takes an IRQ from the chip's IRQ line", async () => {
     const src = `
     lda #<handler
     sta IRQ_VECTOR
@@ -98,7 +98,7 @@ handler:
     sta LATCH
     rti`
     const m = new Machine(LATCH)
-    m.load(assemble(src, { predefined: { ...LATCH.symbols, IRQ_VECTOR: 0xfffe } }))
+    m.load(await assembleProgram(src, { ...LATCH, symbols: { ...LATCH.symbols, IRQ_VECTOR: 0xfffe } }))
     m.runCycles(10_000)
     expect(m.interrupts).toBe(1)
     expect(m.chip.latch).toBe(99)

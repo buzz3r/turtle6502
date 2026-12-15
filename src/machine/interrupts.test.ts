@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { runProgram } from '../exercises/check'
+import { assembleProgram, runProgram } from '../exercises/check'
 import { Machine } from './machine'
-import { assembleProgram } from '../exercises/check'
 import { CYCLES_PER_FRAME, IO_BASE, IRQ, TurtleChip } from './turtle'
 
 const FLAGS = 0x14
@@ -9,8 +8,8 @@ const ENABLE = 0x13
 const TIMER = 0x15
 
 /** Load a program and run it for a number of frames, without needing it to finish. */
-function runFrames(source: string, frames: number) {
-  const program = assembleProgram(source)
+async function runFrames(source: string, frames: number) {
+  const program = await assembleProgram(source)
   expect(program.errors).toEqual([])
   const machine = new Machine()
   machine.load(program)
@@ -96,30 +95,30 @@ handler:
 count = $10
 `
 
-  it('run the IRQ handler once per frame while the main program loops', () => {
-    const m = runFrames(`${setup('IRQ_FRAME')}\nidle: jmp idle\n${counter}`, 10)
+  it('run the IRQ handler once per frame while the main program loops', async () => {
+    const m = await runFrames(`${setup('IRQ_FRAME')}\nidle: jmp idle\n${counter}`, 10)
     expect(m.ram[0x10]).toBeGreaterThanOrEqual(9)
     expect(m.ram[0x10]).toBeLessThanOrEqual(10)
     expect(m.interrupts).toBe(m.ram[0x10])
     expect(m.halted).toBeNull()
   })
 
-  it('re-enter the handler at once if it forgets to acknowledge', () => {
+  it('re-enter the handler at once if it forgets to acknowledge', async () => {
     const forgetful = `${setup('IRQ_FRAME')}\nidle: jmp idle\nhandler:\n    inc $10\n    rti\n`
-    const m = runFrames(forgetful, 3)
+    const m = await runFrames(forgetful, 3)
     expect(m.interrupts).toBeGreaterThan(1000)
   })
 
-  it('wait while the I flag is set', () => {
+  it('wait while the I flag is set', async () => {
     const masked = `${setup('IRQ_FRAME')}\n    sei\nidle: jmp idle\n${counter}`
-    const m = runFrames(masked, 5)
+    const m = await runFrames(masked, 5)
     expect(m.interrupts).toBe(0)
     expect(m.chip.peek(FLAGS)).toBe(0x80 | IRQ.IRQ_FRAME) // waiting, not lost
   })
 
-  it('return to the interrupted instruction with registers and flags intact', () => {
+  it('return to the interrupted instruction with registers and flags intact', async () => {
     // The main loop counts in X and checks that the carry stays set; the handler changes A and the carry.
-    const { machine, finished } = runProgram(`${setup('IRQ_FRAME')}
+    const { machine, finished } = await runProgram(`${setup('IRQ_FRAME')}
     sec
     ldx #0
     ldy #40         ; long enough for a few frames
@@ -147,8 +146,8 @@ handler:
     expect(machine.ram[0x11]).toBe(0)
   })
 
-  it('push the exact return address and the flags with B clear', () => {
-    const { machine } = runProgram(`
+  it('push the exact return address and the flags with B clear', async () => {
+    const { machine } = await runProgram(`
     sei
     lda #<handler
     sta IRQ_VECTOR
@@ -176,13 +175,13 @@ handler:
     expect(machine.ram[0x10] & 0x10).toBe(0) // B clear: a hardware interrupt, not BRK
   })
 
-  it('stop with a clear message when the vector is empty', () => {
-    const m = runFrames('    lda #IRQ_FRAME\n    sta IRQ_ENABLE\n    cli\nidle: jmp idle\n', 2)
+  it('stop with a clear message when the vector is empty', async () => {
+    const m = await runFrames('    lda #IRQ_FRAME\n    sta IRQ_ENABLE\n    cli\nidle: jmp idle\n', 2)
     expect(m.halted?.message).toMatch(/IRQ arrived, but its vector at \$FFFE is empty/)
   })
 
-  it('take an NMI even after SEI, through $FFFA', () => {
-    const program = assembleProgram(`
+  it('take an NMI even after SEI, through $FFFA', async () => {
+    const program = await assembleProgram(`
     sei
     lda #<nmi
     sta NMI_VECTOR
@@ -202,8 +201,8 @@ nmi:
     expect(m.cpu.flag(0x04)).toBe(true) // still masked for IRQs
   })
 
-  it('know when a handler is running, and leave it at RTI', () => {
-    const program = assembleProgram(`${setup('IRQ_FRAME')}\nidle: jmp idle\n${counter}`)
+  it('know when a handler is running, and leave it at RTI', async () => {
+    const program = await assembleProgram(`${setup('IRQ_FRAME')}\nidle: jmp idle\n${counter}`)
     const m = new Machine()
     m.load(program)
     while (!m.inHandler) m.step()

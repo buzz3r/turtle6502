@@ -8,12 +8,12 @@ const allBytes = Array.from(
 ).join('\n')
 
 describe('adc and sbc', () => {
-  it('match the emulated 6502 for every A, with a spread of operands and both carries', () => {
+  it('match the emulated 6502 for every A, with a spread of operands and both carries', async () => {
     for (const op of ['adc', 'sbc'] as const) {
       for (const operand of [0x00, 0x01, 0x10, 0x3f, 0x40, 0x7f, 0x80, 0x81, 0xc0, 0xfe, 0xff]) {
         for (const carry of [0, 1] as Bit[]) {
           // A runs through every byte; record each result and the flags.
-          const { machine, finished } = runProgram(`
+          const { machine, finished } = await runProgram(`
     ldx #0
 loop:
     lda table,x

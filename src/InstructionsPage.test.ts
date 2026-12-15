@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import { assembleWithCa65 } from './cc65/cc65'
-import { assembleProgram } from './exercises/check'
 import { SYNTAX } from './InstructionsPage'
 
 /** Symbols the examples use without defining them. */
@@ -8,9 +7,8 @@ const PREAMBLE = 'draw_square = $0700\n'
 
 describe('assembler syntax examples', () => {
   for (const entry of SYNTAX) {
-    it(`${entry.title} assembles with both assemblers`, async () => {
+    it(`${entry.title} assembles`, async () => {
       const source = PREAMBLE + entry.code + '\n'
-      expect(assembleProgram(source).errors).toEqual([])
       expect((await assembleWithCa65(source)).errors).toEqual([])
     })
   }

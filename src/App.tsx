@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import type { AsmResult } from './asm/assembler'
-import { assembleProgram, checkProgram, goalOf, hasGoal, type CheckResult } from './exercises/check'
+import { emptyProgram, type AsmResult } from './cc65/program'
+import { assembleProgram, checkProgram, goalShowsSomething, type CheckResult } from './exercises/check'
 import { CHIPS, chipIdOf } from './exercises/chips'
 import { EXERCISES, type Exercise } from './exercises/exercises'
 import { CYCLES_PER_FRAME } from './machine/chip'
@@ -11,6 +11,7 @@ import { Editor } from './ui/Editor'
 import { mnemonicOf } from './emu/mnemonics'
 import { InstructionTip } from './ui/InstructionTip'
 import { SidePanel } from './ui/SidePanel'
+import { useGoal } from './ui/useGoal'
 import { ZeroPage } from './ui/ZeroPage'
 import { exerciseUrl, loadJson, STORAGE } from './storage'
 import { url } from './paths'
@@ -27,8 +28,6 @@ const SPEEDS: Speed[] = [
   { label: 'Turbo', cyclesPerFrame: 2_000_000 },
 ]
 const DEFAULT_SPEED = 2
-
-type AssemblerKind = 'ca65' | 'builtin'
 
 /** Delay before re-assembling with ca65 after an edit. */
 const CA65_DEBOUNCE_MS = 120
@@ -48,7 +47,7 @@ export default function App() {
   const [sources, setSources] = useState<Record<string, string>>(() => loadJson(STORAGE.sources, {}))
   const [solved, setSolved] = useState<Record<string, boolean>>(() => loadJson(STORAGE.solved, {}))
   const source = sources[ex.id] ?? ex.starter
-  const goal = useMemo(() => goalOf(ex), [ex])
+  const goal = useGoal(ex)
 
   // --- The chip the exercise runs on -------------------------------------------
   const chipId = chipIdOf(ex)
@@ -58,42 +57,31 @@ export default function App() {
   const machine = useMemo(() => new Machine(chip.def), [chip])
 
   // --- Assembling ------------------------------------------------------------
-  const [assembler, setAssembler] = useState<AssemblerKind>(() =>
-    localStorage.getItem(STORAGE.assembler) === 'builtin' ? 'builtin' : 'ca65',
-  )
   const [ca65, setCa65] = useState<{ source: string; chipId: string; result: AsmResult } | null>(null)
   const [ca65Error, setCa65Error] = useState<string | null>(null)
-  const builtinAsm = useMemo(() => assembleProgram(source, chip.def), [source, chip])
 
   useEffect(() => {
-    if (assembler !== 'ca65') return
     let cancelled = false
     const timer = setTimeout(async () => {
       try {
-        const { assembleWithCa65 } = await import('./cc65/cc65')
-        const result = await assembleWithCa65(source, chip.def)
-        if (!cancelled) setCa65({ source, chipId: chip.def.id, result })
-      } catch (e) {
+        const result = await assembleProgram(source, chip.def)
         if (cancelled) return
-        setCa65Error(e instanceof Error ? e.message : String(e))
-        setAssembler('builtin')
+        setCa65({ source, chipId: chip.def.id, result })
+        setCa65Error(null)
+      } catch (e) {
+        if (!cancelled) setCa65Error(e instanceof Error ? e.message : String(e))
       }
     }, CA65_DEBOUNCE_MS)
     return () => {
       cancelled = true
       clearTimeout(timer)
     }
-  }, [source, assembler, chip])
+  }, [source, chip])
 
   /** The current source, assembled; null while ca65 is still working on it. */
-  const asm: AsmResult | null =
-    assembler === 'builtin'
-      ? builtinAsm
-      : ca65?.source === source && ca65.chipId === chip.def.id
-        ? ca65.result
-        : null
+  const asm: AsmResult | null = ca65?.source === source && ca65.chipId === chip.def.id ? ca65.result : null
   /** What the editor shows: the latest result, possibly a moment old while typing. */
-  const shownAsm: AsmResult | null = assembler === 'builtin' ? builtinAsm : (ca65?.result ?? null)
+  const shownAsm: AsmResult | null = ca65?.result ?? null
 
   /** The source text currently loaded into the machine. */
   const [loaded, setLoaded] = useState<string | null>(null)
@@ -113,7 +101,6 @@ export default function App() {
   }, [exId])
   useEffect(() => localStorage.setItem(STORAGE.sources, JSON.stringify(sources)), [sources])
   useEffect(() => localStorage.setItem(STORAGE.solved, JSON.stringify(solved)), [solved])
-  useEffect(() => localStorage.setItem(STORAGE.assembler, assembler), [assembler])
 
   const load = useCallback(() => {
     if (!asm) return
@@ -129,7 +116,7 @@ export default function App() {
   useEffect(() => {
     setRunning(false)
     setSpeed(ex.defaultSpeed ?? DEFAULT_SPEED)
-    machine.load(assembleProgram(''))
+    machine.load(emptyProgram())
     setLoaded(null)
     setCheck(null)
     setLoadWhenReady(true)
@@ -142,9 +129,16 @@ export default function App() {
     }
   }, [loadWhenReady, asm, load])
 
+  // The exercise being graded right now, so a result that arrives after
+  // switching to another exercise is dropped.
+  const gradingFor = useRef(ex.id)
+  useEffect(() => {
+    gradingFor.current = ex.id
+  }, [ex.id])
   const grade = useCallback(
-    (program: AsmResult) => {
-      const result = checkProgram(ex, program)
+    async (program: AsmResult) => {
+      const result = await checkProgram(ex, program)
+      if (gradingFor.current !== ex.id) return
       setCheck(result)
       if (result.passed) setSolved((s) => ({ ...s, [ex.id]: true }))
     },
@@ -280,20 +274,7 @@ export default function App() {
             Instructions
           </a>
         </nav>
-        <label className="assembler-pick">
-          <span className="muted">Assembler</span>
-          <select
-            value={assembler}
-            onChange={(e) => {
-              setCa65Error(null)
-              setAssembler(e.target.value as AssemblerKind)
-            }}
-          >
-            <option value="ca65">ca65 + ld65 (cc65 V2.19)</option>
-            <option value="builtin">Built-in (simplified)</option>
-          </select>
-        </label>
-        <div className="progress">
+        <div className="progress push-right">
           {Object.values(solved).filter(Boolean).length} / {EXERCISES.filter((e) => e.solution).length} solved
         </div>
       </header>
@@ -326,7 +307,7 @@ export default function App() {
             symbols={chip.def.symbols}
           />
 
-          <AsmStatus asm={asm} shown={shownAsm} assembler={assembler} isLoaded={isLoaded} ca65Error={ca65Error} />
+          <AsmStatus asm={asm} shown={shownAsm} isLoaded={isLoaded} ca65Error={ca65Error} />
           <div className="actions-secondary">
             <button className="link" onClick={() => onEdit(ex.starter)} disabled={source === ex.starter}>
               Start over with the starter code
@@ -335,7 +316,7 @@ export default function App() {
         </div>
 
         <div className="col col-mid">
-          <view.Screen machine={machine} goal={goal} showGoal={showGoal} tick={tick} running={running} />
+          <view.Screen machine={machine} goal={goal ?? null} showGoal={showGoal} tick={tick} running={running} />
 
           <div className="controls">
             <button className="primary" onClick={onRun} disabled={!running && !asm?.ok} title="Ctrl/Cmd + Enter">
@@ -354,7 +335,7 @@ export default function App() {
                 </option>
               ))}
             </select>
-            {hasGoal(ex) && (
+            {goalShowsSomething(ex, goal) && (
               <label className="toggle">
                 <input type="checkbox" checked={showGoal} onChange={(e) => setShowGoal(e.target.checked)} /> Show goal
               </label>
@@ -407,25 +388,22 @@ export default function App() {
 function AsmStatus({
   asm,
   shown,
-  assembler,
   isLoaded,
   ca65Error,
 }: {
   asm: AsmResult | null
   shown: AsmResult | null
-  assembler: AssemblerKind
   isLoaded: boolean
   ca65Error: string | null
 }) {
-  const name = assembler === 'ca65' ? 'ca65' : 'built-in assembler'
   return (
-    <div className={`asm-status${shown && !shown.ok ? ' has-errors' : ''}`}>
-      {ca65Error && <div className="asm-warning">ca65 could not be loaded ({ca65Error}). Using the built-in assembler.</div>}
+    <div className={`asm-status${(shown && !shown.ok) || ca65Error ? ' has-errors' : ''}`}>
+      {ca65Error && <div>ca65 could not be loaded ({ca65Error}). Reload the page to try again.</div>}
       {!shown ? (
-        <span className="muted">Loading ca65…</span>
+        !ca65Error && <span className="muted">Loading ca65…</span>
       ) : shown.ok ? (
         <span>
-          ✓ Assembled with {name}: {shown.size} bytes at ${shown.entry.toString(16).toUpperCase().padStart(4, '0')}
+          ✓ Assembled with ca65: {shown.size} bytes at ${shown.entry.toString(16).toUpperCase().padStart(4, '0')}
           {!asm && <span className="muted"> · assembling…</span>}
           {asm && !isLoaded && <span className="muted"> · changed, Run or Step loads it</span>}
         </span>

@@ -9,15 +9,15 @@ const bin = (v: number) => {
   return `%${s.slice(0, 4)} ${s.slice(4)}`
 }
 
-const FLAGS: [keyof typeof FLAG, string][] = [
-  ['N', 'Negative: bit 7 of the last result'],
-  ['V', 'oVerflow: signed result out of range'],
-  ['U', 'unused, always 1'],
-  ['B', 'Break (only on the stack)'],
-  ['D', 'Decimal mode for ADC/SBC'],
-  ['I', 'Interrupt disable'],
-  ['Z', 'Zero: the last result was 0'],
-  ['C', 'Carry: from ADC, SBC, CMP, shifts'],
+const FLAGS: [keyof typeof FLAG, string, string][] = [
+  ['N', 'Negative', 'A copy of bit 7 of the last result. It is 1 when the result is negative as a signed number.'],
+  ['V', 'Overflow', 'Set when ADC or SBC gives a signed result outside −128…127. BIT copies bit 6 into it.'],
+  ['U', 'Unused', 'Has no function. It always reads as 1.'],
+  ['B', 'Break', 'Exists only in the copy pushed to the stack: 1 for BRK and PHP, 0 for an interrupt.'],
+  ['D', 'Decimal', 'When set, ADC and SBC calculate in binary-coded decimal. SED sets it, CLD clears it.'],
+  ['I', 'Interrupt disable', 'When set, the CPU ignores IRQ interrupts (NMI still gets through). SEI sets it, CLI clears it.'],
+  ['Z', 'Zero', 'Set when the last result was 0. After CMP it means the two values were equal.'],
+  ['C', 'Carry', 'The bit carried out by ADC and by shifts. After SBC or CMP it is 1 when there was no borrow.'],
 ]
 
 export function CpuPanel({ machine }: { machine: Machine<Chip> }) {
@@ -46,10 +46,25 @@ export function CpuPanel({ machine }: { machine: Machine<Chip> }) {
       </table>
 
       <div className="flags">
-        {FLAGS.map(([name, help]) => (
-          <div key={name} className={`flag${cpu.flag(FLAG[name]) ? ' on' : ''}`} title={help}>
+        {FLAGS.map(([name, title, help]) => (
+          <div
+            key={name}
+            className={`flag${cpu.flag(FLAG[name]) ? ' on' : ''}`}
+            tabIndex={0}
+            aria-describedby={`flag-tip-${name}`}
+          >
             <span className="led" />
             {name}
+            <span
+              className="tip-box flag-tip"
+              role="tooltip"
+              id={`flag-tip-${name}`}
+            >
+              <span className="tip-head">
+                <b>{name}</b> {title}
+              </span>
+              <span className="tip-does">{help}</span>
+            </span>
           </div>
         ))}
       </div>

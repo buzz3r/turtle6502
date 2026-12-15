@@ -258,13 +258,6 @@ nav {
   font-size: 13px;
   font-variant-numeric: tabular-nums;
 }
-.assembler-pick {
-  margin-left: auto;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 13px;
-}
 .progress {
   color: var(--muted);
 }
@@ -1679,10 +1672,6 @@ main.lesson-page {
 .asm-status.has-errors {
   color: var(--bad);
 }
-.asm-warning {
-  color: var(--accent);
-  margin-bottom: 4px;
-}
 .asm-status ul {
   margin: 0;
   padding-left: 18px;
@@ -1799,10 +1788,12 @@ main.lesson-page {
 }
 
 .flags {
+  position: relative;
   display: flex;
   gap: 4px;
   margin: 10px 0;
 }
+/* Each flag's tooltip spans the whole row of flags, so it never sticks out of the panel. */
 .flag {
   flex: 1;
   display: flex;
@@ -1812,6 +1803,23 @@ main.lesson-page {
   font: 600 12px var(--mono);
   color: var(--muted);
   cursor: help;
+  outline: none;
+}
+.flag:focus-visible {
+  color: var(--accent);
+}
+.flag-tip {
+  top: calc(100% + 6px);
+  bottom: auto;
+  right: 0;
+  width: auto;
+  text-align: left;
+}
+.flag:hover > .tip-box,
+.flag:focus-visible > .tip-box {
+  visibility: visible;
+  opacity: 1;
+  transform: none;
 }
 .led {
   width: 12px;

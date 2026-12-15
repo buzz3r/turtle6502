@@ -1,4 +1,4 @@
-import type { AsmResult } from '../asm/assembler'
+import type { AsmResult } from '../cc65/program'
 import type { Mode } from '../emu/opcodes'
 import type { Chip } from '../machine/chip'
 import type { Machine } from '../machine/machine'

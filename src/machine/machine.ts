@@ -1,4 +1,4 @@
-import type { AsmResult } from '../asm/assembler'
+import type { AsmResult } from '../cc65/program'
 import { Cpu, FLAG, IllegalOpcodeError, type Bus } from '../emu/cpu'
 import { VECTORS, type Chip, type ChipDef } from './chip'
 import { TURTLE_CHIP, type TurtleChip } from './turtle'

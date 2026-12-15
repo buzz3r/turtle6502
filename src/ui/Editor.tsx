@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import type { AsmError } from '../asm/assembler'
+import type { AsmError } from '../cc65/program'
 import { highlightLine } from './highlight'
 
 const LINE_H = 20

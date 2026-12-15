@@ -1,4 +1,4 @@
-import { assemble, type AsmResult } from '../asm/assembler'
+import type { AsmResult } from '../cc65/program'
 import { CYCLES_PER_FRAME, type Chip, type ChipDef } from '../machine/chip'
 import { Machine } from '../machine/machine'
 import { TURTLE_CHIP, type TurtleChip } from '../machine/turtle'
@@ -7,9 +7,13 @@ import type { Exercise } from './exercises'
 
 export const CHECK_CYCLE_LIMIT = 5_000_000
 
-/** Assemble with the built-in assembler, with the chip's symbols predefined. */
-export function assembleProgram(source: string, chip: ChipDef = TURTLE_CHIP): AsmResult {
-  return assemble(source, { predefined: chip.symbols })
+/**
+ * Assemble and link with ca65 + ld65, with the chip's symbols predefined.
+ * The toolchain is loaded on first use, so it stays out of the main bundle.
+ */
+export async function assembleProgram(source: string, chip: ChipDef = TURTLE_CHIP): Promise<AsmResult> {
+  const { assembleWithCa65 } = await import('../cc65/cc65')
+  return assembleWithCa65(source, chip)
 }
 
 export interface RunResult<C extends Chip = TurtleChip> {
@@ -19,9 +23,9 @@ export interface RunResult<C extends Chip = TurtleChip> {
   finished: boolean
 }
 
-/** Assemble (with the built-in assembler) and run a program headlessly on the Turtle Chip. */
-export function runProgram(source: string, cycleLimit = CHECK_CYCLE_LIMIT): RunResult {
-  return runAssembled(assembleProgram(source), cycleLimit)
+/** Assemble and run a program headlessly on the Turtle Chip. */
+export async function runProgram(source: string, cycleLimit = CHECK_CYCLE_LIMIT): Promise<RunResult> {
+  return runAssembled(await assembleProgram(source), cycleLimit)
 }
 
 /** Run an assembled program headlessly, up to a cycle limit. */
@@ -59,23 +63,27 @@ export function runExercise(ex: Exercise, program: AsmResult): RunResult<Chip> {
   return { program, machine, finished: machine.halted !== null && machine.halted.reason !== 'illegal' }
 }
 
-const goalCache = new Map<string, unknown>()
+const goalCache = new Map<string, Promise<unknown>>()
 
 /** What the reference solution leaves behind on the exercise's chip; null without a solution. */
-export function goalOf(ex: Exercise): unknown {
-  if (!ex.solution) return null
-  if (!goalCache.has(ex.id)) {
+export function goalOf(ex: Exercise): Promise<unknown> {
+  let goal = goalCache.get(ex.id)
+  if (!goal) {
     const kind = chipOf(ex)
-    const { machine } = runExercise(ex, assembleProgram(ex.solution, kind.def))
-    goalCache.set(ex.id, kind.goalOf(machine))
+    const solution = ex.solution
+    goal = solution
+      ? assembleProgram(solution, kind.def).then((program) => kind.goalOf(runExercise(ex, program).machine))
+      : Promise.resolve(null)
+    // A failure (ca65 could not load) is not cached, so a later call tries again.
+    goal.catch(() => goalCache.delete(ex.id))
+    goalCache.set(ex.id, goal)
   }
-  return goalCache.get(ex.id)
+  return goal
 }
 
-/** True if the exercise has a goal that shows something. */
-export function hasGoal(ex: Exercise): boolean {
-  const goal = goalOf(ex)
-  return goal !== null && !chipOf(ex).isEmpty(goal)
+/** True if the goal shows something. */
+export function goalShowsSomething(ex: Exercise, goal: unknown): boolean {
+  return goal !== null && goal !== undefined && !chipOf(ex).isEmpty(goal)
 }
 
 /**
@@ -103,13 +111,13 @@ export interface CheckResult {
   items: CheckItem[]
 }
 
-/** Check source code, assembled with the built-in assembler. */
-export function checkExercise(ex: Exercise, source: string): CheckResult {
-  return checkProgram(ex, assembleProgram(source, chipOf(ex).def))
+/** Assemble source code and check it. */
+export async function checkExercise(ex: Exercise, source: string): Promise<CheckResult> {
+  return checkProgram(ex, await assembleProgram(source, chipOf(ex).def))
 }
 
-/** Check an assembled program, whichever assembler produced it. */
-export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
+/** Check an assembled program against the exercise's goal and rules. */
+export async function checkProgram(ex: Exercise, assembled: AsmResult): Promise<CheckResult> {
   const items: CheckItem[] = []
   const done = () => ({ passed: items.every((i) => i.ok), items })
   const kind = chipOf(ex)
@@ -140,7 +148,7 @@ export function checkProgram(ex: Exercise, assembled: AsmResult): CheckResult {
     items.push({ ok: true, text: `Finished after ${machine.cpu.cycles.toLocaleString('en')} cycles.` })
   }
 
-  if (ex.solution) items.push(kind.compare(machine, goalOf(ex), ex))
+  if (ex.solution) items.push(kind.compare(machine, await goalOf(ex), ex))
   if (ex.maxBytes !== undefined) {
     items.push({
       ok: program.size <= ex.maxBytes,

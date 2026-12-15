@@ -62,7 +62,7 @@ const INSTRUCTION_GROUPS = MNEMONIC_GROUPS.map((g) => ({
   }),
 }))
 
-/** Syntax the assembler understands besides instructions. Works the same with ca65 and the built-in assembler. */
+/** ca65 syntax besides instructions: the part the exercises and lessons use. */
 export const SYNTAX: Omit<Entry, 'text'>[] = [
   {
     id: 'label',

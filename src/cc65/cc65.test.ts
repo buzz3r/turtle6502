@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { assembleProgram, checkProgram } from '../exercises/check'
-import { chipOf } from '../exercises/chips'
+import { checkProgram } from '../exercises/check'
 import { EXERCISES } from '../exercises/exercises'
+import { ENCODING_EXAMPLES } from '../lessons/Explorers'
 import { assembleWithCa65, LOAD_ADDRESS, parseErrors } from './cc65'
 
 const bytesOf = (r: { segments: { bytes: number[] }[] }) => r.segments.flatMap((s) => s.bytes)
@@ -37,36 +37,17 @@ describe('assembleWithCa65', () => {
 
   it('produces programs the checker accepts', async () => {
     const ex = EXERCISES.find((e) => e.id === 'loop-square')!
-    const result = checkProgram(ex, await assembleWithCa65(ex.solution!))
+    const result = await checkProgram(ex, await assembleWithCa65(ex.solution!))
     expect(result.items.filter((i) => !i.ok)).toEqual([])
   })
 })
 
-describe('ca65 and the built-in assembler agree', () => {
-  for (const ex of EXERCISES) {
-    for (const [kind, source] of [
-      ['starter', ex.starter],
-      ['solution', ex.solution],
-    ] as const) {
-      if (!source) continue
-      it(`${ex.id} ${kind}`, async () => {
-        const chip = chipOf(ex).def
-        const builtin = assembleProgram(source, chip)
-        const real = await assembleWithCa65(source, chip)
-        if (kind === 'starter' && ex.starterError) {
-          // Both reject it, for the same reason.
-          expect(real.errors[0]?.message).toMatch(ex.starterError)
-          expect(builtin.errors[0]?.message).toMatch(ex.starterError)
-          expect(real.errors[0].line).toBe(builtin.errors[0].line)
-          return
-        }
-        expect(real.errors).toEqual([])
-        expect(bytesOf(real)).toEqual(bytesOf(builtin))
-        expect([...real.addrToLine]).toEqual([...builtin.addrToLine])
-        expect(real.instructions.map((i) => i.mnemonic)).toEqual(builtin.instructions.map((i) => i.mnemonic))
-      })
-    }
-  }
+describe('the encoding explorer', () => {
+  it.each(ENCODING_EXAMPLES)('assembles its example %s to one instruction', async (example) => {
+    const r = await assembleWithCa65(`    ${example}\n`)
+    expect(r.errors).toEqual([])
+    expect(r.instructions).toHaveLength(1)
+  })
 })
 
 describe('parseErrors', () => {

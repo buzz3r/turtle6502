@@ -1,26 +1,25 @@
 // Assemble with the real cc65 toolchain (ca65 + ld65, compiled to WebAssembly).
 
-import type { AsmError, AsmInstruction, AsmResult } from '../asm/assembler'
 import { OPCODES } from '../emu/opcodes'
 import type { ChipDef } from '../machine/chip'
 import { TURTLE_CHIP } from '../machine/turtle'
 import { runTool } from './emscripten'
+import { emptyProgram, LOAD_ADDRESS, type AsmError, type AsmInstruction, type AsmResult } from './program'
 import createCa65 from './wasm/ca65.mjs'
 import createLd65 from './wasm/ld65.mjs'
 
+export { LOAD_ADDRESS }
 export const CC65_VERSION = 'V2.19'
-/** Where the linker configs place the CODE segment; execution starts here. */
-export const LOAD_ADDRESS = 0x0600
 
 const SOURCE = 'main.s'
 
 export async function assembleWithCa65(source: string, chip: ChipDef = TURTLE_CHIP): Promise<AsmResult> {
-  // The chip's registers are predefined on the command line, like the
-  // built-in assembler does, so exercises work without an .include.
+  // The chip's registers are predefined on the command line, so exercises
+  // work without an .include.
   const defines = Object.entries(chip.symbols).flatMap(([name, value]) => ['-D', `${name}=$${value.toString(16)}`])
 
   const asm = await runTool(createCa65, ['-g', ...defines, '-o', 'main.o', SOURCE], { [SOURCE]: source }, ['main.o'])
-  if (asm.status !== 0 || !asm.files['main.o']) return failure(parseErrors(asm.output, 'ca65'))
+  if (asm.status !== 0 || !asm.files['main.o']) return emptyProgram(parseErrors(asm.output, 'ca65'))
 
   const cfg = `${chip.id}.cfg`
   const link = await runTool(
@@ -29,7 +28,7 @@ export async function assembleWithCa65(source: string, chip: ChipDef = TURTLE_CH
     { [cfg]: chip.linkerConfig, 'main.o': asm.files['main.o'] },
     ['main.bin', 'main.dbg'],
   )
-  if (link.status !== 0 || !link.files['main.bin']) return failure(parseErrors(link.output, 'ld65'))
+  if (link.status !== 0 || !link.files['main.bin']) return emptyProgram(parseErrors(link.output, 'ld65'))
 
   const bytes = Array.from(link.files['main.bin'])
   const debug = parseDebugInfo(new TextDecoder().decode(link.files['main.dbg']), bytes)
@@ -40,19 +39,6 @@ export async function assembleWithCa65(source: string, chip: ChipDef = TURTLE_CH
     entry: LOAD_ADDRESS,
     size: bytes.length,
     ...debug,
-  }
-}
-
-function failure(errors: AsmError[]): AsmResult {
-  return {
-    ok: false,
-    errors,
-    segments: [],
-    entry: LOAD_ADDRESS,
-    size: 0,
-    symbols: new Map(),
-    addrToLine: new Map(),
-    instructions: [],
   }
 }
 
