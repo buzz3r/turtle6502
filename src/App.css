@@ -1926,10 +1926,9 @@ a.button.primary:hover {
   flex-direction: column;
   gap: 4px;
 }
-/* Full size is the canvas's own 640px; it scales down when its column gets narrower. */
+/* The screen fills its column's width and keeps its aspect ratio. */
 .screen {
   width: 100%;
-  max-width: 640px;
   height: auto;
   border-radius: 10px;
   border: 1px solid var(--border);

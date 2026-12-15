@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { Machine } from '../machine/machine'
 import { KEYS, PALETTE, SCREEN_H, SCREEN_W, type Segment } from '../machine/turtle'
 
-const SCALE = 2
+// The canvas is drawn at 4× so it stays sharp when CSS stretches it across a wide column.
+const SCALE = 4
 
 interface Props {
   machine: Machine
