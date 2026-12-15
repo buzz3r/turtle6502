@@ -14,7 +14,12 @@ npm run build
 
 ## Pages
 
-- `/`: the editor. `/?exercise=<id>` opens a specific exercise.
+- `/`: the landing page, linking to the other pages and back to the last
+  exercise. Unknown paths show it too.
+- `/editor`: the editor with an exercise. `/editor?exercise=<id>` opens a
+  specific exercise; the older `/?exercise=<id>` links still work.
+- `/playground`: the editor without an exercise, for your own programs. Pick
+  the Turtle Chip or the Pixel Chip, and open and save `.s` files.
 - `/exercises`: all exercises with what each one teaches and a preview of its
   goal.
 - `/lessons` and `/lessons/<id>`: background reading with diagrams and small
@@ -29,8 +34,8 @@ A static host must serve `index.html` for these paths too.
 
 Every push to `main` runs `.github/workflows/pages.yml`: it tests, builds the
 site for `/<repo>/` and deploys it to GitHub Pages. GitHub Pages serves
-`404.html`, a copy of `index.html`, for `/exercises`, `/instructions` and the
-lesson pages.
+`404.html`, a copy of `index.html`, for `/editor`, `/exercises`,
+`/instructions`, `/playground` and the lesson pages.
 
 ## Credits
 

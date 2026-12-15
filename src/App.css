@@ -1534,6 +1534,156 @@ main.lesson-page {
 #task-body[hidden] {
   display: none;
 }
+
+/* --- Landing page -------------------------------------------------------- */
+
+main.landing {
+  display: block;
+  max-width: 1100px;
+  width: 100%;
+  margin: 0 auto;
+  padding: 56px 20px 64px;
+}
+.landing-hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 48px;
+  align-items: center;
+  margin-bottom: 48px;
+}
+.landing-intro h1 {
+  margin: 0 0 16px;
+  font-size: 40px;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+}
+.landing-intro h1 span {
+  color: var(--accent);
+}
+.landing-intro p {
+  max-width: 60ch;
+  margin: 0 0 24px;
+  font-size: 16px;
+  line-height: 1.6;
+  color: var(--muted);
+}
+.landing-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+/* A link that looks like a button. */
+a.button {
+  display: inline-block;
+  padding: 8px 16px;
+  color: var(--text);
+  background: var(--panel-2);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  text-decoration: none;
+}
+a.button:hover {
+  border-color: #3a4160;
+}
+a.button.primary {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+a.button.primary:hover {
+  filter: brightness(1.08);
+}
+.landing-code {
+  margin: 0;
+  padding: 16px 22px;
+  background: #10121b;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  font: 14px/20px var(--mono);
+  white-space: pre;
+  color: var(--text);
+}
+.landing-cards {
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+}
+.landing-cards .card {
+  padding: 16px 18px;
+}
+.landing-cards .card-body {
+  padding-right: 0;
+}
+.landing-cards .card-body h2 {
+  font-size: 18px;
+  margin-bottom: 6px;
+}
+@media (max-width: 760px) {
+  .landing-hero {
+    grid-template-columns: 1fr;
+  }
+  .landing-intro h1 {
+    font-size: 30px;
+  }
+}
+
+/* --- Playground ---------------------------------------------------------- */
+
+.playground-bar {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 12px;
+}
+/* Two or more buttons joined into one control; the active one is lit. */
+.segmented {
+  display: inline-flex;
+}
+.segmented button {
+  border-radius: 0;
+  margin-left: -1px;
+}
+.segmented button:first-child {
+  border-radius: 6px 0 0 6px;
+  margin-left: 0;
+}
+.segmented button:last-child {
+  border-radius: 0 6px 6px 0;
+}
+.segmented button.is-active {
+  position: relative;
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+  font-weight: 600;
+}
+.file-name {
+  display: flex;
+  align-items: baseline;
+  gap: 2px;
+  font-family: var(--mono);
+  font-size: 13px;
+}
+.file-name input {
+  width: 16ch;
+  font: inherit;
+  color: var(--text);
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: 5px 8px;
+}
+.file-name input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+.file-actions {
+  display: flex;
+  gap: 6px;
+}
+.playground-note {
+  font-size: 12px;
+}
 .lesson {
   color: var(--accent);
   font-size: 12px;

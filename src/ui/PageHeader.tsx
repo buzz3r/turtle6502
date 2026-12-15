@@ -2,10 +2,11 @@ import type { ReactNode } from 'react'
 import { url } from '../paths'
 
 const LINKS = [
-  { route: '/', label: 'Editor' },
+  { route: '/editor', label: 'Editor' },
   { route: '/exercises', label: 'Exercises' },
   { route: '/lessons', label: 'Lessons' },
   { route: '/instructions', label: 'Instructions' },
+  { route: '/playground', label: 'Playground' },
 ]
 
 /** Header for the pages around the editor. `active` is a route like "/lessons". */

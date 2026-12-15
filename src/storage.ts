@@ -8,6 +8,7 @@ export const STORAGE = {
   editorHeight: 'turtle6502.editorHeight',
   editorWidth: 'turtle6502.editorWidth',
   taskCollapsed: 'turtle6502.taskCollapsed',
+  playground: 'turtle6502.playground',
 }
 
 export function loadJson<T>(key: string, fallback: T): T {
@@ -19,4 +20,4 @@ export function loadJson<T>(key: string, fallback: T): T {
 }
 
 /** Link to the editor with an exercise loaded. */
-export const exerciseUrl = (id: string) => url(`?exercise=${encodeURIComponent(id)}`)
+export const exerciseUrl = (id: string) => url(`editor?exercise=${encodeURIComponent(id)}`)
