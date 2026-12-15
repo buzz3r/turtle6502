@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { AsmError } from '../cc65/program'
+import { STORAGE } from '../storage'
 import { highlightLine } from './highlight'
+import { useResizeHandle, useStoredSize, type ResizeHandle } from './resize'
 
 const LINE_H = 20
 const PAD = 10
+const HEIGHT = { initial: 440, min: 120, max: 2000 }
 
 interface Props {
   value: string
@@ -15,11 +18,22 @@ interface Props {
   errors: AsmError[]
   /** The chip's registers and constants, highlighted as hardware names. */
   symbols?: Record<string, number>
+  /** A handle on the right edge that changes the width; the page decides what that resizes. */
+  widthHandle?: ResizeHandle
 }
 
-export function Editor({ value, onChange, currentLine, handler, errors, symbols }: Props) {
+export function Editor({ value, onChange, currentLine, handler, errors, symbols, widthHandle }: Props) {
   const textarea = useRef<HTMLTextAreaElement>(null)
   const [scroll, setScroll] = useState({ top: 0, left: 0 })
+  const [savedHeight, setHeight] = useStoredSize(STORAGE.editorHeight)
+  const height = Math.min(HEIGHT.max, Math.max(HEIGHT.min, savedHeight ?? HEIGHT.initial))
+  const heightHandle = useResizeHandle({
+    axis: 'y',
+    label: 'Editor height',
+    measure: () => ({ size: height, min: HEIGHT.min, max: HEIGHT.max }),
+    onResize: setHeight,
+    step: LINE_H,
+  })
   const lines = value.split('\n')
   const errorByLine = new Map(errors.map((e) => [e.line, e.message]))
 
@@ -44,49 +58,53 @@ export function Editor({ value, onChange, currentLine, handler, errors, symbols 
   const shift = { transform: `translate(${-scroll.left}px, ${-scroll.top}px)` }
 
   return (
-    <div className="editor">
-      <div className="gutter">
-        <div style={{ transform: `translateY(${-scroll.top}px)` }}>
-          {lines.map((_, i) => (
-            <div
-              key={i}
-              className={`gutter-line${errorByLine.has(i + 1) ? ' has-error' : ''}${currentLine === i + 1 ? ' is-current' : ''}${currentLine === i + 1 && handler ? ' in-handler' : ''}`}
-              title={errorByLine.get(i + 1)}
-            >
-              {currentLine === i + 1 ? (handler ?? '▶') : i + 1}
-            </div>
-          ))}
-        </div>
-      </div>
-      <div className="code">
-        <div className="code-layer" style={shift} aria-hidden>
-          {errors.filter((e) => e.line > 0).map((e) => (
-            <div key={`e${e.line}`} className="line-mark error" style={{ top: PAD + (e.line - 1) * LINE_H }} />
-          ))}
-          {currentLine && (
-            <div
-              className={`line-mark current${handler ? ' in-handler' : ''}`}
-              style={{ top: PAD + (currentLine - 1) * LINE_H }}
-            />
-          )}
-          <pre className="code-text">
-            {lines.map((l, i) => (
-              <div key={i}>{l ? highlightLine(l, symbols) : ' '}</div>
+    <div className="editor-wrap">
+      <div className="editor" style={{ height }}>
+        <div className="gutter">
+          <div style={{ transform: `translateY(${-scroll.top}px)` }}>
+            {lines.map((_, i) => (
+              <div
+                key={i}
+                className={`gutter-line${errorByLine.has(i + 1) ? ' has-error' : ''}${currentLine === i + 1 ? ' is-current' : ''}${currentLine === i + 1 && handler ? ' in-handler' : ''}`}
+                title={errorByLine.get(i + 1)}
+              >
+                {currentLine === i + 1 ? (handler ?? '▶') : i + 1}
+              </div>
             ))}
-          </pre>
+          </div>
         </div>
-        <textarea
-          ref={textarea}
-          value={value}
-          onChange={(e) => onChange(e.target.value)}
-          onKeyDown={onKeyDown}
-          onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft })}
-          spellCheck={false}
-          autoCapitalize="off"
-          autoComplete="off"
-          wrap="off"
-        />
+        <div className="code">
+          <div className="code-layer" style={shift} aria-hidden>
+            {errors.filter((e) => e.line > 0).map((e) => (
+              <div key={`e${e.line}`} className="line-mark error" style={{ top: PAD + (e.line - 1) * LINE_H }} />
+            ))}
+            {currentLine && (
+              <div
+                className={`line-mark current${handler ? ' in-handler' : ''}`}
+                style={{ top: PAD + (currentLine - 1) * LINE_H }}
+              />
+            )}
+            <pre className="code-text">
+              {lines.map((l, i) => (
+                <div key={i}>{l ? highlightLine(l, symbols) : ' '}</div>
+              ))}
+            </pre>
+          </div>
+          <textarea
+            ref={textarea}
+            value={value}
+            onChange={(e) => onChange(e.target.value)}
+            onKeyDown={onKeyDown}
+            onScroll={(e) => setScroll({ top: e.currentTarget.scrollTop, left: e.currentTarget.scrollLeft })}
+            spellCheck={false}
+            autoCapitalize="off"
+            autoComplete="off"
+            wrap="off"
+          />
+        </div>
       </div>
+      <div className="editor-resize" {...heightHandle} />
+      {widthHandle && <div className="editor-resize-x" {...widthHandle} />}
     </div>
   )
 }

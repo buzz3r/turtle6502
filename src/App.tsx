@@ -10,6 +10,7 @@ import { CpuPanel } from './ui/CpuPanel'
 import { Editor } from './ui/Editor'
 import { mnemonicOf } from './emu/mnemonics'
 import { InstructionTip } from './ui/InstructionTip'
+import { useResizeHandle, useStoredSize } from './ui/resize'
 import { SidePanel } from './ui/SidePanel'
 import { useGoal } from './ui/useGoal'
 import { ZeroPage } from './ui/ZeroPage'
@@ -28,6 +29,9 @@ const SPEEDS: Speed[] = [
   { label: 'Turbo', cyclesPerFrame: 2_000_000 },
 ]
 const DEFAULT_SPEED = 2
+
+/** The narrowest the left column (task and editor) and the screen column can get. */
+const COLUMN_MIN = { left: 360, mid: 320 }
 
 /** Delay before re-assembling with ca65 after an edit. */
 const CA65_DEBOUNCE_MS = 120
@@ -246,6 +250,28 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  // The exercise text can be folded away to make room; it stays that way across exercises.
+  const [taskCollapsed, setTaskCollapsed] = useState(() => loadJson<unknown>(STORAGE.taskCollapsed, false) === true)
+  useEffect(() => localStorage.setItem(STORAGE.taskCollapsed, JSON.stringify(taskCollapsed)), [taskCollapsed])
+
+  // The editor's handle sets the width of the left column; the screen column gives way.
+  const mainRef = useRef<HTMLElement>(null)
+  const [leftWidth, setLeftWidth] = useStoredSize(STORAGE.editorWidth)
+  const widthHandle = useResizeHandle({
+    axis: 'x',
+    label: 'Editor width',
+    measure: () => {
+      const [left = 0, mid = 0] = getComputedStyle(mainRef.current!).gridTemplateColumns.split(' ').map(parseFloat)
+      return { size: left, min: COLUMN_MIN.left, max: left + mid - COLUMN_MIN.mid }
+    },
+    onResize: setLeftWidth,
+    step: 20,
+  })
+  const columns =
+    leftWidth === null
+      ? undefined
+      : `minmax(${COLUMN_MIN.left}px, ${leftWidth}px) minmax(${COLUMN_MIN.mid}px, 1fr) auto`
+
   const currentLine = isLoaded && !(machine.halted?.reason === 'rts') ? machine.currentLine : undefined
 
   return (
@@ -279,23 +305,37 @@ export default function App() {
         </div>
       </header>
 
-      <main>
+      <main ref={mainRef} style={{ gridTemplateColumns: columns }}>
         <div className="col col-left">
-          <section className="panel task">
+          <section className={`panel task${taskCollapsed ? ' is-collapsed' : ''}`}>
+            <button
+              className="side-toggle task-toggle"
+              onClick={() => setTaskCollapsed((c) => !c)}
+              aria-expanded={!taskCollapsed}
+              aria-controls="task-body"
+              aria-label={taskCollapsed ? 'Show the exercise text' : 'Hide the exercise text'}
+              title={taskCollapsed ? 'Show the exercise text' : 'Hide the exercise text'}
+            >
+              <span className={taskCollapsed ? 'down' : 'up'} aria-hidden>
+                «
+              </span>
+            </button>
             <div className="lesson">{ex.lesson}</div>
             <h2>
               {ex.title} {solved[ex.id] && <span className="solved-badge">✓ solved</span>}
             </h2>
-            <Description text={ex.description} />
-            <Constraints ex={ex} />
-            <ReadMore ex={ex} />
-            {ex.solution && (
-              // Keyed by exercise, so a solution opened in one exercise starts hidden in the next.
-              <details className="solution" key={ex.id}>
-                <summary>Show a solution</summary>
-                <pre>{ex.solution}</pre>
-              </details>
-            )}
+            <div id="task-body" hidden={taskCollapsed}>
+              <Description text={ex.description} />
+              <Constraints ex={ex} />
+              <ReadMore ex={ex} />
+              {ex.solution && (
+                // Keyed by exercise, so a solution opened in one exercise starts hidden in the next.
+                <details className="solution" key={ex.id}>
+                  <summary>Show a solution</summary>
+                  <pre>{ex.solution}</pre>
+                </details>
+              )}
+            </div>
           </section>
 
           <Editor
@@ -305,6 +345,7 @@ export default function App() {
             handler={currentLine ? machine.inHandler : null}
             errors={shownAsm?.errors ?? []}
             symbols={chip.def.symbols}
+            widthHandle={widthHandle}
           />
 
           <AsmStatus asm={asm} shown={shownAsm} isLoaded={isLoaded} ca65Error={ca65Error} />

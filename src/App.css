@@ -313,7 +313,7 @@ main {
   color: var(--accent);
 }
 .side-toggle {
-  padding: 0 8px;
+  padding: 0 6px;
   line-height: 22px;
   color: var(--muted);
 }
@@ -1505,6 +1505,35 @@ main.lesson-page {
   margin: 2px 0 8px;
   font-size: 20px;
 }
+.task.is-collapsed h2 {
+  margin-bottom: 0;
+}
+/* Folds the exercise text away; sits in the card's top right corner. */
+.task {
+  position: relative;
+}
+.task .lesson,
+.task h2 {
+  padding-right: 40px;
+}
+/* The side menu's « button, turned to point up (fold away) or down (show). */
+.task-toggle {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+}
+.task-toggle span {
+  display: inline-block;
+}
+.task-toggle .up {
+  transform: rotate(90deg);
+}
+.task-toggle .down {
+  transform: rotate(-90deg);
+}
+#task-body[hidden] {
+  display: none;
+}
 .lesson {
   color: var(--accent);
   font-size: 12px;
@@ -1566,9 +1595,62 @@ main.lesson-page {
 
 /* --- Editor -------------------------------------------------------------- */
 
+.editor-wrap {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+}
+/* Width handle, in the gap to the right of the editor. */
+.editor-resize-x {
+  position: absolute;
+  top: 0;
+  bottom: 12px;
+  right: -14px;
+  width: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: ew-resize;
+  touch-action: none;
+  outline: none;
+}
+.editor-resize-x::after {
+  content: '';
+  width: 4px;
+  height: 36px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.15s ease;
+}
+.editor-resize-x:hover::after,
+.editor-resize-x:focus-visible::after {
+  background: var(--accent);
+}
+/* Drag handle below the editor; the editor's height is set inline. */
+.editor-resize {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 12px;
+  margin-bottom: -6px;
+  cursor: ns-resize;
+  touch-action: none;
+  outline: none;
+}
+.editor-resize::after {
+  content: '';
+  width: 36px;
+  height: 4px;
+  border-radius: 2px;
+  background: var(--border);
+  transition: background 0.15s ease;
+}
+.editor-resize:hover::after,
+.editor-resize:focus-visible::after {
+  background: var(--accent);
+}
 .editor {
   display: flex;
-  height: 440px;
   background: #10121b;
   border: 1px solid var(--border);
   border-radius: 10px;
@@ -1694,9 +1776,11 @@ main.lesson-page {
   flex-direction: column;
   gap: 4px;
 }
+/* Full size is the canvas's own 640px; it scales down when its column gets narrower. */
 .screen {
-  width: 640px;
-  height: 400px;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
   border-radius: 10px;
   border: 1px solid var(--border);
   outline: none;
@@ -1707,7 +1791,6 @@ main.lesson-page {
 }
 /* The Pixel Chip's 64×32 screen at 10× */
 .screen.is-pixel {
-  height: 320px;
   cursor: default;
 }
 .screen-info {
