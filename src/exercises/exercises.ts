@@ -1770,6 +1770,11 @@ next:
     sta Y_POS
     lda #0
     sta HEADING
+
+    ; JSR pushes a return address onto the stack, page $0100-$01FF:
+    ; first the high byte, then the low byte, at $0100 + SP, and SP
+    ; drops by 2. The address is that of the JSR's own last byte;
+    ; RTS pulls it back, adds 1 and continues right below.
     jsr call        ; returns here after the shape's RTS
 
     lda posx
@@ -1782,6 +1787,20 @@ next:
 done:
     brk
 
+; Jumps to the routine that "vector" points to.
+;
+; (vector) is indirect addressing: the CPU doesn't jump to $0030
+; itself but reads the two bytes there ($30 low, $31 high) and jumps
+; to the address they form. Only JMP has this mode; there is no
+; JSR (vector), which is why this little routine exists.
+;
+; No RTS needed: JMP pushes nothing, so the stack still holds the
+; return address from "jsr call". The shape's own RTS pops it and
+; returns straight to the loop. Replacing a JSR + RTS pair with a JMP
+; like this is called a tail call.
+;
+; NMOS bug: a pointer at the end of a page, like JMP ($02FF), reads
+; its high byte from $0200 instead of $0300. $30/$31 is safe.
 call:
     jmp (vector)
 ${VECTOR_ROUTINES}`,
