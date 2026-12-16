@@ -96,7 +96,7 @@ export const LESSONS: Lesson[] = [
     topic: 'Pixel Chip',
     title: 'The Pixel Chip',
     summary:
-      'A screen for games: the screen as memory, sprites drawn with XOR, collisions, the hex font, the keypad, and timers and sound.',
+      'A screen for games: the screen as memory, sprites drawn with XOR, collisions, the hex font, the keypad, timers and sound, and state machines.',
     Content: PixelChipLesson,
   },
 ]

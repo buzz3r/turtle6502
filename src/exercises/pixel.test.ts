@@ -2,7 +2,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import type { AsmResult } from '../cc65/program'
 import { CYCLES_PER_FRAME } from '../machine/chip'
 import { Machine } from '../machine/machine'
-import { PIXEL_CHIP } from '../machine/pixel'
+import { PIXEL_CHIP, type PixelChip } from '../machine/pixel'
 import { assembleProgram, checkExercise, goalOf, runExercise } from './check'
 import { isSet } from './chips'
 import { EXERCISES } from './exercises'
@@ -39,6 +39,49 @@ describe('frame-limited exercises', () => {
     const result = await checkExercise(ex, '    .byte $02\n')
     expect(result.passed).toBe(false)
     expect(runExercise(ex, await assembleProgram('    .byte $02\n', PIXEL_CHIP)).machine.halted?.reason).toBe('illegal')
+  })
+})
+
+describe('state machine exercises', () => {
+  const run = async (id: string, source: string) => {
+    const ex = find(id)
+    return runExercise(ex, await assembleProgram(source, PIXEL_CHIP)).machine as Machine<PixelChip>
+  }
+
+  it('pixel-jump: keys pressed in the air are ignored, and the run ends during the second jump', async () => {
+    const ex = find('pixel-jump')
+    const m = await run('pixel-jump', ex.solution!)
+    const [px, py, state] = [m.ram[0x10], m.ram[0x11], m.ram[0x12]]
+    expect(px).toBe(20 + 10 - 4) // → for 10 frames, ← for 4 after landing; ← in the air did nothing
+    expect(py).toBeLessThan(26)
+    expect(state).not.toBe(0)
+  })
+
+  it('pixel-jump: a fall that never lands fails', async () => {
+    const ex = find('pixel-jump')
+    const noLanding = ex.solution!.replace('    lda #STAND      ; landed: stand from the next frame on\n    sta state\n', '')
+    expect(noLanding).not.toBe(ex.solution)
+    expect((await checkExercise(ex, noLanding)).passed).toBe(false)
+  })
+
+  it('pixel-rain: drops fall in their own columns, and the empty slots stay empty', async () => {
+    const ex = find('pixel-rain')
+    const m = await run('pixel-rain', ex.solution!)
+    expect(m.halted).toBeNull()
+    const screen = m.chip.screen()
+    const litColumns = new Set<number>()
+    for (let y = 0; y < 29; y++) for (let x = 0; x < 64; x++) if (isSet(screen, x, y)) litColumns.add(x)
+    expect(litColumns.size).toBeGreaterThan(0)
+    for (const x of litColumns) expect([4, 12, 20, 36, 44, 60]).toContain(x)
+  })
+
+  it('pixel-rain: a dispatch that uses X for the table fails', async () => {
+    const ex = find('pixel-rain')
+    const clobbers = ex.solution!
+      .replace('    tay             ; Y for the table: X stays the drop\'s number\n', '    tax\n')
+      .replace('    lda handlers+1,y\n', '    lda handlers+1,x\n')
+      .replace('    lda handlers,y\n', '    lda handlers,x\n')
+    expect((await checkExercise(ex, clobbers)).passed).toBe(false)
   })
 })
 

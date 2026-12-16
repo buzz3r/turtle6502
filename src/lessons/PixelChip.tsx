@@ -323,6 +323,77 @@ later:
         <code>LDA #4</code>, <code>STA SOUND</code> makes a short beep.
       </p>
 
+      <h2>States: one routine for each situation</h2>
+      <p>
+        A game character behaves differently depending on what it's doing. Standing, it walks when you press ←.
+        In the middle of a jump, it doesn't. Writing that with flags like <code>jumping</code> and{' '}
+        <code>falling</code> soon gets messy: every part of the code has to check them all, and nothing stops two
+        of them from being set at once.
+      </p>
+      <p>
+        A <em>state machine</em> is a tidier way. The character is always in exactly one <em>state</em>, stored
+        as a number, and each state has its own routine. Every frame, the game runs the routine for the current
+        state. That routine does one frame of work and decides whether to switch to another state, by storing a
+        new number:
+      </p>
+      <Code>{`
+STAND = 0
+RISE  = 1
+FALL  = 2
+
+rise:
+    jsr draw        ; erase
+    dec py          ; one pixel up
+    jsr draw
+    lda py
+    cmp #TOP        ; at the top?
+    bne @done
+    lda #FALL       ; then fall from the next frame on
+    sta state
+@done:
+    rts
+`}</Code>
+      <p>
+        To pick the routine, use the jump table from the{' '}
+        <a href={lessonUrl('subroutines')}>Subroutines</a> lesson. Double the state, because each entry is two bytes,
+        then push the address and <code>RTS</code> into it:
+      </p>
+      <Code>{`
+run_state:
+    lda state
+    asl             ; 2 bytes per entry
+    tax
+    lda states+1,x  ; high byte first
+    pha
+    lda states,x
+    pha
+    rts             ; "returns" into the routine
+
+states: .word stand-1, rise-1, fall-1
+`}</Code>
+      <p>
+        A new state only needs a new routine and a new table entry. No chain of <code>CMP</code> and branches gets
+        longer, and every state is reached in the same number of cycles.
+      </p>
+      <p>
+        The same idea works for a whole game (title screen, playing, game over) and for many objects at once. Keep
+        the objects in tables with one byte per object, such as <code>obj_state</code>, <code>obj_x</code> and{' '}
+        <code>obj_y</code>, and loop over them with X. Then each object is its own small state machine, and a free
+        slot is just one more state whose routine does nothing. There's one catch: the routines need X to stay the
+        object's number. So use Y for the table:
+      </p>
+      <Code>{`
+run_obj:
+    lda obj_state,x
+    asl
+    tay             ; Y for the table: X stays the object's number
+    lda handlers+1,y
+    pha
+    lda handlers,y
+    pha
+    rts
+`}</Code>
+
       <h2>Checking programs that never stop</h2>
       <p>
         A game loops forever, so the check can't wait for <code>BRK</code>. For these exercises, it runs your program
@@ -370,6 +441,10 @@ later:
         <li>
           Wait for <code>FRAME</code> to pace a game. <code>DELAY</code> counts down frames, <code>SOUND</code> beeps
           while it counts.
+        </li>
+        <li>
+          A state machine gives each situation its own routine. Store the state as a number, and pick the routine
+          with a jump table: <code>ASL</code>, push the address, <code>RTS</code>.
         </li>
       </ul>
     </>

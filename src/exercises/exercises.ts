@@ -2762,6 +2762,531 @@ paddle:
     defaultSpeed: 4,
   },
   {
+    id: 'pixel-jump',
+    chip: 'pixel',
+    lessonId: 'pixel-chip',
+    lesson: 'Pixel Chip · State machines',
+    title: 'Jump!',
+    learn: 'Split a game character into states, one routine each, and pick the routine with a jump table.',
+    frames: 90,
+    input: [
+      { frame: 5, key: 6, down: true },
+      { frame: 15, key: 6, down: false },
+      { frame: 20, key: 5, down: true },
+      { frame: 22, key: 5, down: false },
+      { frame: 25, key: 4, down: true },
+      { frame: 30, key: 5, down: true },
+      { frame: 31, key: 5, down: false },
+      { frame: 35, key: 4, down: false },
+      { frame: 60, key: 4, down: true },
+      { frame: 64, key: 4, down: false },
+      { frame: 70, key: 5, down: true },
+      { frame: 71, key: 5, down: false },
+    ],
+    description: `The little man can be in one of three states: standing, rising or falling. Each state has its own routine, and \`state\` says which one runs this frame. \`run_state\` picks it from the table \`states\` with the \`RTS\` trick from the jump table exercise. The state number starts at 0 here, so there's nothing to subtract.
+
+Each routine does one frame of its state and decides whether to switch, by storing a new number in \`state\`:
+
+- \`stand\` walks with ← and →, and starts a jump when space (key 5) is pressed: \`state\` = \`RISE\`.
+- \`rise\` moves up one pixel per frame. At \`TOP\` it switches to \`FALL\`.
+- \`fall\` is yours: move down one pixel per frame, erasing and drawing like \`rise\` does. At \`GROUND\`, switch back to \`STAND\`.
+
+Notice what you get for free: you can't walk or jump again in the air, because only \`stand\` reads those keys.
+
+The check runs 90 frames: → for 10 frames, a jump, ← and space again while in the air (ignored), then ← for 4 frames after landing and a second jump.`,
+    starter: `STAND  = 0          ; the states
+RISE   = 1
+FALL   = 2
+GROUND = 26         ; y when standing (rows 26-29)
+TOP    = 12         ; y at the top of a jump
+
+px     = $10
+py     = $11
+state  = $12
+
+    lda #$FF        ; the floor: row 30
+    ldx #7
+@floor:
+    sta SCREEN+30*8,x
+    dex
+    bpl @floor
+
+    lda #<man
+    sta SPR_LO
+    lda #>man
+    sta SPR_HI
+    lda #20
+    sta px
+    lda #GROUND
+    sta py
+    lda #STAND
+    sta state
+    jsr draw
+
+loop:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr run_state
+    jmp loop
+
+; Run one frame of the current state.
+run_state:
+    lda state
+    asl             ; 2 bytes per entry
+    tax
+    lda states+1,x  ; high byte first
+    pha
+    lda states,x
+    pha
+    rts             ; "returns" into the state's routine
+
+states: .word stand-1, rise-1, fall-1
+
+stand:
+    lda KEYS_LO
+    and #%00100000  ; key 5 (space): jump
+    beq @left
+    lda #RISE
+    sta state
+    rts
+@left:
+    lda KEYS_LO
+    and #%00010000  ; key 4: left
+    beq @right
+    lda px
+    beq @right
+    jsr draw
+    dec px
+    jsr draw
+@right:
+    lda KEYS_LO
+    and #%01000000  ; key 6: right
+    beq @done
+    lda px
+    cmp #60
+    beq @done
+    jsr draw
+    inc px
+    jsr draw
+@done:
+    rts
+
+rise:
+    jsr draw        ; erase
+    dec py
+    jsr draw
+    lda py
+    cmp #TOP
+    bne @done
+    lda #FALL       ; at the top: fall from the next frame on
+    sta state
+@done:
+    rts
+
+fall:
+    ; your code here
+    rts
+
+; Draw the man at px, py (or erase him, if he is there).
+draw:
+    lda px
+    sta SPR_X
+    lda py
+    sta SPR_Y
+    lda #4
+    sta DRAW
+    rts
+
+man:
+    .byte %01100000
+    .byte %11110000
+    .byte %01100000
+    .byte %10010000
+`,
+    solution: `STAND  = 0
+RISE   = 1
+FALL   = 2
+GROUND = 26
+TOP    = 12
+
+px     = $10
+py     = $11
+state  = $12
+
+    lda #$FF
+    ldx #7
+@floor:
+    sta SCREEN+30*8,x
+    dex
+    bpl @floor
+
+    lda #<man
+    sta SPR_LO
+    lda #>man
+    sta SPR_HI
+    lda #20
+    sta px
+    lda #GROUND
+    sta py
+    lda #STAND
+    sta state
+    jsr draw
+
+loop:
+    lda FRAME
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr run_state
+    jmp loop
+
+run_state:
+    lda state
+    asl
+    tax
+    lda states+1,x
+    pha
+    lda states,x
+    pha
+    rts
+
+states: .word stand-1, rise-1, fall-1
+
+stand:
+    lda KEYS_LO
+    and #%00100000
+    beq @left
+    lda #RISE
+    sta state
+    rts
+@left:
+    lda KEYS_LO
+    and #%00010000
+    beq @right
+    lda px
+    beq @right
+    jsr draw
+    dec px
+    jsr draw
+@right:
+    lda KEYS_LO
+    and #%01000000
+    beq @done
+    lda px
+    cmp #60
+    beq @done
+    jsr draw
+    inc px
+    jsr draw
+@done:
+    rts
+
+rise:
+    jsr draw
+    dec py
+    jsr draw
+    lda py
+    cmp #TOP
+    bne @done
+    lda #FALL
+    sta state
+@done:
+    rts
+
+fall:
+    jsr draw        ; erase
+    inc py
+    jsr draw
+    lda py
+    cmp #GROUND
+    bne @done
+    lda #STAND      ; landed: stand from the next frame on
+    sta state
+@done:
+    rts
+
+draw:
+    lda px
+    sta SPR_X
+    lda py
+    sta SPR_Y
+    lda #4
+    sta DRAW
+    rts
+
+man:
+    .byte %01100000
+    .byte %11110000
+    .byte %01100000
+    .byte %10010000
+`,
+    defaultSpeed: 4,
+  },
+  {
+    id: 'pixel-rain',
+    chip: 'pixel',
+    lessonId: 'pixel-chip',
+    lesson: 'Pixel Chip · State machines',
+    title: 'Rain',
+    learn: 'Keep many objects in tables, each with its own state, and dispatch on the state without losing X.',
+    frames: 150,
+    description: `Eight raindrops, each a small state machine of its own. Their data is in tables, one byte per drop: \`obj_state\`, \`obj_x\`, \`obj_y\` and \`obj_t\` (a timer). Drop number X has its state in \`obj_state,x\`, its x in \`obj_x,x\`, and so on.
+
+The states:
+
+- \`EMPTY\`: a free slot. Nothing to do.
+- \`WAIT\`: count \`obj_t\` down, then start falling from the top.
+- \`DROP\`: fall one pixel per frame. At the bottom, become a splash.
+- \`SPLASH\`: show the splash for a few frames, then wait again.
+
+Every frame, \`update\` goes through the drops with X and calls \`run_obj\` for each. Write \`run_obj\`: jump to the routine for the state of drop X, through the table \`handlers\`.
+
+The catch: the routines need X to stay the drop's number, because they use \`obj_y,x\` and the others. So you can't use X for the table this time. Use Y: \`TAY\`, then \`handlers,y\`.
+
+The check runs 150 frames and compares the screen.`,
+    starter: `EMPTY  = 0          ; the states
+WAIT   = 1
+DROP   = 2
+SPLASH = 3
+BOTTOM = 29         ; a drop at this y has landed
+
+    lda #$FF        ; the ground: row 31
+    ldx #7
+@ground:
+    sta SCREEN+31*8,x
+    dex
+    bpl @ground
+
+loop:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr update
+    jmp loop
+
+; Run one frame of every drop.
+update:
+    ldx #7
+@next:
+    jsr run_obj
+    dex
+    bpl @next
+    rts
+
+; Jump to the routine for the state of drop X. Keep X!
+run_obj:
+    ; your code here
+    rts
+
+handlers: .word o_empty-1, o_wait-1, o_drop-1, o_splash-1
+
+; The routines. Each gets the drop's number in X and keeps it.
+o_empty:
+    rts
+
+o_wait:
+    dec obj_t,x
+    bne @done
+    lda #0          ; start at the top
+    sta obj_y,x
+    lda #DROP
+    sta obj_state,x
+    jmp draw_drop   ; JSR + RTS in one
+@done:
+    rts
+
+o_drop:
+    jsr draw_drop   ; erase
+    inc obj_y,x
+    lda obj_y,x
+    cmp #BOTTOM
+    beq @land
+    jmp draw_drop
+@land:
+    lda #SPLASH
+    sta obj_state,x
+    lda #8          ; splash for 8 frames
+    sta obj_t,x
+    jmp draw_splash
+
+o_splash:
+    dec obj_t,x
+    bne @done
+    jsr draw_splash ; erase
+    lda #WAIT
+    sta obj_state,x
+    lda #12         ; wait 12 frames for the next drop
+    sta obj_t,x
+@done:
+    rts
+
+draw_drop:
+    lda obj_x,x
+    sta SPR_X
+    lda obj_y,x
+    sta SPR_Y
+    lda #<drop
+    sta SPR_LO
+    lda #>drop
+    sta SPR_HI
+    lda #2
+    sta DRAW
+    rts
+
+draw_splash:
+    lda obj_x,x
+    sec
+    sbc #2          ; the splash is centred under the drop
+    sta SPR_X
+    lda #BOTTOM
+    sta SPR_Y
+    lda #<splash
+    sta SPR_LO
+    lda #>splash
+    sta SPR_HI
+    lda #2
+    sta DRAW
+    rts
+
+drop:
+    .byte %10000000
+    .byte %10000000
+splash:
+    .byte %01010000
+    .byte %10001000
+
+obj_state: .byte WAIT, WAIT, WAIT, EMPTY, WAIT, WAIT, EMPTY, WAIT
+obj_x:     .byte 4, 12, 20, 28, 36, 44, 52, 60
+obj_y:     .byte 0, 0, 0, 0, 0, 0, 0, 0
+obj_t:     .byte 1, 19, 7, 1, 27, 13, 1, 4
+`,
+    solution: `EMPTY  = 0
+WAIT   = 1
+DROP   = 2
+SPLASH = 3
+BOTTOM = 29
+
+    lda #$FF
+    ldx #7
+@ground:
+    sta SCREEN+31*8,x
+    dex
+    bpl @ground
+
+loop:
+    lda FRAME
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr update
+    jmp loop
+
+update:
+    ldx #7
+@next:
+    jsr run_obj
+    dex
+    bpl @next
+    rts
+
+run_obj:
+    lda obj_state,x
+    asl             ; 2 bytes per entry
+    tay             ; Y for the table: X stays the drop's number
+    lda handlers+1,y
+    pha
+    lda handlers,y
+    pha
+    rts
+
+handlers: .word o_empty-1, o_wait-1, o_drop-1, o_splash-1
+
+o_empty:
+    rts
+
+o_wait:
+    dec obj_t,x
+    bne @done
+    lda #0
+    sta obj_y,x
+    lda #DROP
+    sta obj_state,x
+    jmp draw_drop
+@done:
+    rts
+
+o_drop:
+    jsr draw_drop
+    inc obj_y,x
+    lda obj_y,x
+    cmp #BOTTOM
+    beq @land
+    jmp draw_drop
+@land:
+    lda #SPLASH
+    sta obj_state,x
+    lda #8
+    sta obj_t,x
+    jmp draw_splash
+
+o_splash:
+    dec obj_t,x
+    bne @done
+    jsr draw_splash
+    lda #WAIT
+    sta obj_state,x
+    lda #12
+    sta obj_t,x
+@done:
+    rts
+
+draw_drop:
+    lda obj_x,x
+    sta SPR_X
+    lda obj_y,x
+    sta SPR_Y
+    lda #<drop
+    sta SPR_LO
+    lda #>drop
+    sta SPR_HI
+    lda #2
+    sta DRAW
+    rts
+
+draw_splash:
+    lda obj_x,x
+    sec
+    sbc #2
+    sta SPR_X
+    lda #BOTTOM
+    sta SPR_Y
+    lda #<splash
+    sta SPR_LO
+    lda #>splash
+    sta SPR_HI
+    lda #2
+    sta DRAW
+    rts
+
+drop:
+    .byte %10000000
+    .byte %10000000
+splash:
+    .byte %01010000
+    .byte %10001000
+
+obj_state: .byte WAIT, WAIT, WAIT, EMPTY, WAIT, WAIT, EMPTY, WAIT
+obj_x:     .byte 4, 12, 20, 28, 36, 44, 52, 60
+obj_y:     .byte 0, 0, 0, 0, 0, 0, 0, 0
+obj_t:     .byte 1, 19, 7, 1, 27, 13, 1, 4
+`,
+    rules: [uses('PHA'), uses('TAY')],
+    defaultSpeed: 4,
+  },
+  {
     id: 'pixel-game',
     chip: 'pixel',
     lessonId: 'pixel-chip',
