@@ -43,6 +43,8 @@ export class Machine<C extends Chip = TurtleChip> implements Bus {
   private nmiPending = false
   /** Set to 1 when a zero page byte is written; the UI clears it. */
   readonly zpDirty = new Uint8Array(256)
+  /** Set to 1 when any RAM byte is written; the memory view clears it. */
+  readonly ramDirty = new Uint8Array(0x10000)
   private program: AsmResult | null = null
 
   constructor(def?: ChipDef<C>) {
@@ -62,6 +64,7 @@ export class Machine<C extends Chip = TurtleChip> implements Bus {
     this.ram.fill(0)
     this.chip.reset()
     this.zpDirty.fill(0)
+    this.ramDirty.fill(0)
     this.halted = null
     this.instructions = 0
     this.interrupts = 0
@@ -98,6 +101,7 @@ export class Machine<C extends Chip = TurtleChip> implements Bus {
       return
     }
     this.ram[addr] = value
+    this.ramDirty[addr] = 1
     if (addr < 0x100) this.zpDirty[addr] = 1
   }
 

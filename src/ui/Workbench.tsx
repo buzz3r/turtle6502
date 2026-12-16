@@ -14,6 +14,7 @@ import { VIEWS } from './chipViews'
 import { CpuPanel } from './CpuPanel'
 import { Editor } from './Editor'
 import { useResizeHandle, useStoredSize } from './resize'
+import { MemoryView } from './MemoryView'
 import { SidePanel } from './SidePanel'
 import { ZeroPage } from './ZeroPage'
 
@@ -321,6 +322,7 @@ export function Workbench({
         sections={[
           { id: 'cpu', title: 'CPU', content: <CpuPanel machine={machine} /> },
           { id: 'zp', title: 'Zero page', note: '$00–$FF', content: <ZeroPage machine={machine} /> },
+          { id: 'mem', title: 'Memory', content: <MemoryView machine={machine} /> },
           {
             id: 'io',
             title: machine.def.name,

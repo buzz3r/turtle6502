@@ -41,11 +41,12 @@ export function SidePanel({ sections }: { sections: SideSection[] }) {
     setScrollTo(null)
   }, [scrollTo])
 
-  // Escape closes the menu when it floats over the page.
+  // Escape closes the menu when it floats over the page, unless something inside used it
+  // (and called preventDefault), like closing a suggestion list.
   useEffect(() => {
     if (!open) return
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && window.matchMedia(NARROW).matches) setState((s) => ({ ...s, open: false }))
+      if (e.key === 'Escape' && !e.defaultPrevented && window.matchMedia(NARROW).matches) setState((s) => ({ ...s, open: false }))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
