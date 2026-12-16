@@ -1314,13 +1314,15 @@ polygon:
     learn: 'Pick a routine from a table of addresses and jump to it with PHA, PHA, RTS.',
     description: `Draw a square wave from a list of commands. The main loop reads each command and calls \`dispatch\`. Write \`dispatch\`: it must call the routine that belongs to the command in A, without comparing.
 
-\`table\` holds the addresses of the four routines, two bytes each, minus one: command 1 is the first entry, command 2 the second, and so on. The trick is that \`RTS\` doesn't check where its address came from. It pulls two bytes from the stack, adds 1 and jumps there. So:
+\`table\` holds the addresses of the four routines, two bytes each, in command order: \`fwd\` for command 1, \`left\` for 2, \`right\` for 3, \`color\` for 4.
 
-1. Turn the command into an offset into the table: subtract 1, then double it with \`ASL\`, and move it to X with \`TAX\`.
+The trick is that \`RTS\` doesn't check where its address came from. It pulls two bytes from the stack, adds 1 and jumps there. So you push the routine's address yourself and "return" into it:
+
+1. Find the entry. Commands start at 1 (0 ends the list), but the first entry is entry 0, so subtract 1 (\`SEC\`, then \`SBC #1\`). Each entry is two bytes, so double it with \`ASL\`, and move it to X with \`TAX\`. For example, command 3 becomes 3 − 1 = 2, times 2 = 4: \`right\` is at \`table+4\`.
 2. Push the entry's high byte (\`table+1,x\`) with \`PHA\`, then its low byte (\`table,x\`). \`RTS\` pulls the low byte first, so it has to go on last.
 3. \`RTS\`: it "returns" into the routine. When that routine ends with its own \`RTS\`, it returns to the main loop, because the main loop's \`JSR\` put that address on the stack.
 
-That's why the table has \`fwd-1\` and not \`fwd\`: \`RTS\` adds the 1 back.`,
+One more detail: the table says \`fwd-1\`, not \`fwd\`. \`JSR\` pushes the address of its own last byte, not of the next instruction, so \`RTS\` adds 1 to what it pulls. Storing each address minus 1 makes \`RTS\` land exactly on the routine. This has nothing to do with the subtraction in step 1, which turns a command number into an entry number.`,
     starter: `    lda #1
     sta PEN
     lda #40         ; start on the left
