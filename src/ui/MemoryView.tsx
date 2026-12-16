@@ -13,20 +13,39 @@ const H = HEAD + CELL * ROWS
 
 const hex = (v: number, digits = 2) => '$' + v.toString(16).toUpperCase().padStart(digits, '0')
 
-/** The program's symbols, without the linker's own (__CODE_LOAD__ and the like). */
-function useSymbols(machine: Machine<Chip>) {
+/**
+ * The program's symbols that name addresses: without the linker's own
+ * (__CODE_LOAD__ and the like) and without the chip's constants.
+ */
+export function useSymbols(machine: Machine<Chip>) {
   const symbols = machine.loadedProgram?.symbols
+  const builtIn = machine.def.symbols
   return useMemo(() => {
     const byName = new Map<string, number>()
-    for (const [name, value] of symbols ?? []) if (!name.startsWith('__')) byName.set(name, value)
+    for (const [name, value] of symbols ?? []) {
+      if (name.startsWith('__')) continue
+      // The chip's small built-in symbols are constants (key codes, flag bits), not addresses.
+      if (builtIn[name] === value && value < 0x100) continue
+      byName.set(name, value)
+    }
     const byAddr = new Map<number, string[]>()
     for (const [name, value] of byName) byAddr.set(value, [...(byAddr.get(value) ?? []), name])
     const sorted = [...byName].sort((a, b) => a[1] - b[1] || a[0].localeCompare(b[0]))
     return { byName, byAddr, sorted }
-  }, [symbols])
+  }, [symbols, builtIn])
 }
 
-type Symbols = ReturnType<typeof useSymbols>
+export type Symbols = ReturnType<typeof useSymbols>
+
+/** The pink corner that marks a byte where a label starts. */
+export function drawLabelMark(ctx: CanvasRenderingContext2D, x: number, y: number) {
+  ctx.fillStyle = '#ff8fd0'
+  ctx.beginPath()
+  ctx.moveTo(x + 1, y + 1)
+  ctx.lineTo(x + 6, y + 1)
+  ctx.lineTo(x + 1, y + 6)
+  ctx.fill()
+}
 
 /** Reads "$0612", "0612", "0x612", "plan" or "plan+2"; null if it is none of these. */
 export function resolveAddress(query: string, symbols: Map<string, number>): number | null {
@@ -48,14 +67,14 @@ export function resolveAddress(query: string, symbols: Map<string, number>): num
   return addr >= 0 && addr <= 0xffff ? addr : null
 }
 
-/** "plan+2" for the closest symbol at or below addr (at most 255 bytes below). */
-function nearestSymbol(addr: number, { sorted }: Symbols): string | null {
+/** "plan+2" for the closest symbol at or below addr, at most `near` bytes below. */
+function nearestSymbol(addr: number, { sorted }: Symbols, near: number): string | null {
   let best: [string, number] | null = null
   for (const entry of sorted) {
     if (entry[1] > addr) break
     best = entry
   }
-  if (!best || addr - best[1] > 0xff) return null
+  if (!best || addr - best[1] > near) return null
   return addr === best[1] ? best[0] : `${best[0]}+${addr - best[1]}`
 }
 
@@ -109,15 +128,7 @@ export function MemoryView({ machine }: { machine: Machine<Chip> }) {
           const h = heat[i]
           ctx.fillStyle = h > 0.02 ? `rgba(255, 196, 64, ${0.15 + h * 0.75})` : v ? '#252a3a' : '#171a24'
           ctx.fillRect(x + 1, y + 1, CELL - 2, CELL - 2)
-          if (symbols.byAddr.has(addr)) {
-            // A label starts here: a small corner mark.
-            ctx.fillStyle = '#ff8fd0'
-            ctx.beginPath()
-            ctx.moveTo(x + 1, y + 1)
-            ctx.lineTo(x + 6, y + 1)
-            ctx.lineTo(x + 1, y + 6)
-            ctx.fill()
-          }
+          if (symbols.byAddr.has(addr)) drawLabelMark(ctx, x, y)
           if (addr === selected) {
             ctx.strokeStyle = '#ffc440'
             ctx.lineWidth = 1
@@ -292,15 +303,30 @@ function LabelInput({
   )
 }
 
-function ByteInfo({ machine, addr, symbols }: { machine: Machine<Chip>; addr: number; symbols: Symbols }) {
+/**
+ * One byte, read out: its address and label, its value, and the word that
+ * starts there (with the label it points to). A label up to `near` bytes
+ * below counts, as "plan+2".
+ */
+export function ByteInfo({
+  machine,
+  addr,
+  symbols,
+  near = 0xff,
+}: {
+  machine: Machine<Chip>
+  addr: number
+  symbols: Symbols
+  near?: number
+}) {
   const v = machine.peek(addr)
   const word = v | (machine.peek((addr + 1) & 0xffff) << 8)
-  const here = nearestSymbol(addr, symbols)
+  const here = nearestSymbol(addr, symbols, near)
   const points = symbols.byAddr.get(word)
   return (
     <>
       <div>
-        <b>{hex(addr, 4)}</b>
+        <b>{hex(addr, addr < 0x100 ? 2 : 4)}</b>
         {here && <span className="mem-label"> {here}</span>} = {hex(v)} <span className="muted">({v})</span>
       </div>
       <div className="muted">
