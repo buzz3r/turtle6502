@@ -123,9 +123,10 @@ export default function App() {
               aria-label={taskCollapsed ? 'Show the exercise text' : 'Hide the exercise text'}
               title={taskCollapsed ? 'Show the exercise text' : 'Hide the exercise text'}
             >
-              <span className={taskCollapsed ? 'down' : 'up'} aria-hidden>
-                «
-              </span>
+              {/* An SVG, not a rotated «: a font glyph sits off-center in its line box. */}
+              <svg className={taskCollapsed ? 'down' : undefined} viewBox="0 0 10 10" aria-hidden>
+                <path d="M2 5 L5 2 L8 5 M2 8 L5 5 L8 8" />
+              </svg>
             </button>
             <div className="lesson">{ex.lesson}</div>
             <h2>

@@ -1516,20 +1516,29 @@ main.lesson-page {
 .task h2 {
   padding-right: 40px;
 }
-/* The side menu's « button, turned to point up (fold away) or down (show). */
+/* A double chevron pointing up (fold away), turned to point down (show). */
 .task-toggle {
   position: absolute;
   top: 10px;
   right: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
 }
-.task-toggle span {
-  display: inline-block;
+.task-toggle svg {
+  width: 10px;
+  height: 10px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
 }
-.task-toggle .up {
-  transform: rotate(90deg);
-}
-.task-toggle .down {
-  transform: rotate(-90deg);
+.task-toggle svg.down {
+  transform: rotate(180deg);
 }
 #task-body[hidden] {
   display: none;
