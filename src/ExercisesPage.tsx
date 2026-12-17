@@ -67,7 +67,8 @@ const topicOf = (ex: Exercise) =>
  * and free play last.
  */
 function exercisesByTopic() {
-  const order = [BASICS, ...lessonsByTopic().map((g) => g.topic), FREE_PLAY]
+  // A lesson may have the Basics topic itself, so drop the repeat.
+  const order = [...new Set([BASICS, ...lessonsByTopic().map((g) => g.topic), FREE_PLAY])]
   return order
     .map((topic) => ({ topic, exercises: EXERCISES.filter((ex) => topicOf(ex) === topic) }))
     .filter((g) => g.exercises.length > 0)

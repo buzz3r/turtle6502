@@ -38,7 +38,7 @@ export const MNEMONICS: Record<string, MnemonicInfo> = {
   DEY: m('Decrement Y', 'Subtracts 1 from Y. $00 wraps around to $FF.', 'N Z'),
 
   // Logic
-  AND: m('Logical AND', 'Keeps only the bits of A that are also set in the value. Use it to clear bits.', 'N Z'),
+  AND: m('Logical AND', 'Keeps only the bits of A that are also set in the value. Use it to clear bits, or to test one: Z = 1 if it was 0.', 'N Z'),
   ORA: m('Logical OR', 'Sets the bits of A that are set in the value. Use it to set bits.', 'N Z'),
   EOR: m('Exclusive OR', 'Flips the bits of A that are set in the value. EOR #$FF flips all eight.', 'N Z'),
   BIT: m('Bit test', 'Tests the byte at an address without changing A: N = its bit 7, V = its bit 6, Z = 1 if A AND the byte is 0.', 'N V Z'),

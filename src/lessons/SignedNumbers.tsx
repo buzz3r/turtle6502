@@ -151,7 +151,9 @@ export function SignedNumbers() {
 `}</CodeBlock>
       <p>
         So the rule is: for unsigned numbers watch C, for signed numbers watch V. <code>BVS</code> and <code>BVC</code>{' '}
-        branch on it.
+        branch on it. <code>CLV</code> clears it. There's no instruction to set it: only <code>ADC</code>,{' '}
+        <code>SBC</code> and <code>BIT</code> can, and <code>PLP</code> and <code>RTI</code> when they bring back
+        saved flags.
       </p>
 
       <h2>Careful with comparisons</h2>

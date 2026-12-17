@@ -1053,6 +1053,31 @@ main.lesson-page {
   color: var(--text);
 }
 
+/* Logic playground: three rows of bits, lined up in columns */
+.lp-ops {
+  margin: 0 0 12px;
+}
+.lp-row + .lp-row {
+  margin-top: 6px;
+}
+.lp-label {
+  width: 52px;
+  font: 13px var(--mono);
+  color: var(--muted);
+  text-align: right;
+}
+.bp-bit.lp-result {
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+.lp-flags {
+  margin: 10px 0 0 66px;
+}
+.lp-what {
+  margin: 10px 0 0 !important;
+  font-size: 14px;
+}
+
 .code-pair {
   display: grid;
   grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);

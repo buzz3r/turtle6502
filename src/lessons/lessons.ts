@@ -2,7 +2,10 @@ import type { ComponentType } from 'react'
 import { url } from '../paths'
 import { AddSubtract } from './AddSubtract'
 import { AddressModes } from './AddressModes'
+import { BitsMasks } from './BitsMasks'
 import { Branches } from './Branches'
+import { Division } from './Division'
+import { FirstSteps } from './FirstSteps'
 import { Indexed } from './Indexed'
 import { Indirect } from './Indirect'
 import { Interrupts } from './Interrupts'
@@ -23,6 +26,14 @@ export interface Lesson {
 
 /** In reading order. The lessons page groups them by topic, in order of first appearance. */
 export const LESSONS: Lesson[] = [
+  {
+    id: 'first-steps',
+    topic: 'Basics',
+    title: 'First steps',
+    summary:
+      'Registers and memory, load and store, values and addresses, transfers, counting, flags, loops, and the assembler’s syntax.',
+    Content: FirstSteps,
+  },
   {
     id: 'signed-numbers',
     topic: 'Numbers',
@@ -45,6 +56,22 @@ export const LESSONS: Lesson[] = [
     summary:
       'Move bits left and right to multiply and divide by two, chain bytes through the carry, and multiply by ten.',
     Content: ShiftRotate,
+  },
+  {
+    id: 'bits-and-masks',
+    topic: 'Arithmetic',
+    title: 'Bits and masks',
+    summary:
+      'Clear, set and flip chosen bits with AND, ORA and EOR, test them with AND and BIT, and name them with constants.',
+    Content: BitsMasks,
+  },
+  {
+    id: 'division',
+    topic: 'Arithmetic',
+    title: 'Division and decimal digits',
+    summary:
+      'Divide by subtracting and by long division, split a number into decimal digits, and count in BCD with SED and CLD.',
+    Content: Division,
   },
   {
     id: 'subroutines',

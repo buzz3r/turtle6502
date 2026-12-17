@@ -228,7 +228,8 @@ const avoids = (mnemonic: string): Rule => ({
 export const EXERCISES: Exercise[] = [
   {
     id: 'first-line',
-    lesson: 'Load and store',
+    lesson: 'Basics · Load and store',
+    lessonId: 'first-steps',
     title: 'Your first line',
     learn: 'Load a value with LDA and store it in a memory-mapped register with STA.',
     description: `The turtle sits in the middle of the screen, facing up. You control it by writing bytes to special addresses: the Turtle Chip's registers.
@@ -254,7 +255,8 @@ Now make the turtle move forward 60 pixels by storing 60 in \`FORWARD\`.`,
   },
   {
     id: 'corner',
-    lesson: 'Load and store',
+    lesson: 'Basics · Load and store',
+    lessonId: 'first-steps',
     title: 'Turn the corner',
     learn: 'Combine a sequence of stores to move and turn the turtle.',
     description: `\`TURN\` turns the turtle to the right. A full circle is 256 units, so a right angle is 64.
@@ -280,7 +282,8 @@ Draw the goal: forward 40, turn right by a right angle, forward 80.`,
   },
   {
     id: 'green-square',
-    lesson: 'Load and store',
+    lesson: 'Basics · Load and store',
+    lessonId: 'first-steps',
     title: 'A green square',
     learn: 'Write a program step by step, and change the pen color.',
     description: `Store a number from 0 to 15 in \`COLOR\` to change the pen color. Green is 5.
@@ -317,7 +320,8 @@ Draw a green square with sides of 50 pixels. No loops yet: just write out every 
   },
   {
     id: 'one-load',
-    lesson: 'Load and store',
+    lesson: 'Basics · Load and store',
+    lessonId: 'first-steps',
     title: 'One load is enough',
     learn: 'A store copies a register to memory without changing the register.',
     description: `Storing a value doesn't change the register it came from. \`STA\` copies A to memory, and A keeps its value.
@@ -492,38 +496,6 @@ loop:
     bne loop
     brk
 `,
-  },
-  {
-    id: 'wall',
-    lesson: 'Bit testing',
-    title: 'Walk to the wall',
-    learn: 'Poll a hardware status bit with BIT and BPL.',
-    description: `The turtle walks at a strange angle. Draw a line until it reaches the edge of the screen, without calculating the distance.
-
-Move forward one pixel at a time and check \`STATUS\` after every step: bit 7 is set when the turtle is at an edge. \`BIT STATUS\` copies bit 7 into the N flag, so \`BPL\` ("branch if plus", N clear) keeps walking.`,
-    starter: `    lda #1
-    sta PEN
-    lda #40
-    sta HEADING     ; a strange angle
-
-walk:
-    ; one step forward
-    ; check STATUS, keep walking while not at the edge
-
-    brk
-`,
-    solution: `    lda #1
-    sta PEN
-    lda #40
-    sta HEADING
-walk:
-    lda #1
-    sta FORWARD
-    bit STATUS
-    bpl walk
-    brk
-`,
-    defaultSpeed: 3,
   },
   {
     id: 'house',
@@ -1090,6 +1062,477 @@ digits: .byte 4, 9, 6, 0, 8, 5, 2, $ff
 `,
     rules: [uses('ASL')],
     lessonId: 'shift-and-rotate',
+  },
+  {
+    id: 'wall',
+    lesson: 'Bits · Testing with BIT',
+    lessonId: 'bits-and-masks',
+    title: 'Walk to the wall',
+    learn: 'Poll a hardware status bit with BIT and BPL.',
+    description: `The turtle walks at a strange angle. Draw a line until it reaches the edge of the screen, without calculating the distance.
+
+Move forward one pixel at a time and check \`STATUS\` after every step: bit 7 is set when the turtle is at an edge. \`BIT STATUS\` copies bit 7 into the N flag, so \`BPL\` ("branch if plus", N clear) keeps walking.`,
+    starter: `    lda #1
+    sta PEN
+    lda #40
+    sta HEADING     ; a strange angle
+
+walk:
+    ; one step forward
+    ; check STATUS, keep walking while not at the edge
+
+    brk
+`,
+    solution: `    lda #1
+    sta PEN
+    lda #40
+    sta HEADING
+walk:
+    lda #1
+    sta FORWARD
+    bit STATUS
+    bpl walk
+    brk
+`,
+    defaultSpeed: 3,
+  },
+  {
+    id: 'dashes',
+    lesson: 'Bits · Flipping with EOR',
+    lessonId: 'bits-and-masks',
+    title: 'A dashed square',
+    learn: 'Toggle a bit with EOR: what was 1 becomes 0, and the other way round.',
+    description: `Draw the square with dashed lines: each side is 6 pieces of 10 pixels, and the pen goes up and down after every piece.
+
+Reading \`PEN\` gives 1 when the pen is down and 0 when it's up. \`EOR #1\` flips bit 0: 1 becomes 0, 0 becomes 1. So load \`PEN\`, flip it and store it back, and the pen does the opposite of what it did before.`,
+    starter: `    lda #1
+    sta PEN
+    ldy #4          ; 4 sides
+side:
+    ldx #6          ; 6 pieces of 10 pixels
+piece:
+    lda #10
+    sta FORWARD
+    ; flip the pen: down becomes up, up becomes down
+
+    dex
+    bne piece
+    lda #64
+    sta TURN
+    dey
+    bne side
+    brk
+`,
+    solution: `    lda #1
+    sta PEN
+    ldy #4
+side:
+    ldx #6
+piece:
+    lda #10
+    sta FORWARD
+    lda PEN         ; 1 if the pen is down
+    eor #1          ; flip bit 0
+    sta PEN
+    dex
+    bne piece
+    lda #64
+    sta TURN
+    dey
+    bne side
+    brk
+`,
+    rules: [uses('EOR')],
+  },
+  {
+    id: 'snap',
+    lesson: 'Bits · Clear and set bits',
+    lessonId: 'bits-and-masks',
+    title: 'Snap to the grid',
+    learn: 'Clear the low bits with AND to round down, and set bits with ORA.',
+    description: `The posts in the table stand anywhere. Line them up: move each one to the middle of its 16-pixel cell. A post at 37 is in the cell from 32 to 47, so it moves to 40. One at 70 moves to 72.
+
+Two instructions do it, with no arithmetic:
+
+1. \`AND #%11110000\` clears the low 4 bits. That rounds down to a multiple of 16: the left edge of the cell.
+2. \`ORA #%00001000\` sets bit 3, which adds 8: the middle of the cell.`,
+    starter: `    lda #1
+    sta PEN
+    ldx #0
+post:
+    lda xs,x        ; where the post is now
+    beq done
+    ; move A to the middle of its 16-pixel cell
+
+    sta X_LO
+    lda #140
+    sta Y_POS
+    lda #30
+    sta FORWARD
+    inx
+    jmp post
+done:
+    brk
+
+xs: .byte 37, 70, 101, 130, 199, 230, 0
+`,
+    solution: `    lda #1
+    sta PEN
+    ldx #0
+post:
+    lda xs,x
+    beq done
+    and #%11110000  ; the left edge of the cell
+    ora #%00001000  ; plus 8: the middle
+    sta X_LO
+    lda #140
+    sta Y_POS
+    lda #30
+    sta FORWARD
+    inx
+    jmp post
+done:
+    brk
+
+xs: .byte 37, 70, 101, 130, 199, 230, 0
+`,
+    rules: [uses('AND'), uses('ORA')],
+  },
+  {
+    id: 'read-the-bits',
+    lesson: 'Bits · Testing with AND',
+    lessonId: 'bits-and-masks',
+    title: 'Read the bits',
+    learn: 'Test one bit of a byte with AND and a mask, and branch on the Z flag.',
+    description: `Draw the byte \`pattern\` as 8 posts, bit 7 on the left: a tall post (40 pixels) for a 1, a short one (16 pixels) for a 0.
+
+This time, don't shift the byte. The table \`masks\` has one byte per post, each with just one bit set. \`AND masks,x\` clears every bit of A except the one for post X. If that bit was 0, the result is 0 and the Z flag is set: \`BEQ\` jumps. If it was 1, the result isn't 0.
+
+\`AND\` changes A, so load \`pattern\` again for every post.`,
+    starter: `posx = $10
+
+    lda #1
+    sta PEN
+    lda #100
+    sta posx
+    ldx #0
+post:
+    lda posx        ; go to the bottom of the next post
+    sta X_LO
+    clc
+    adc #12
+    sta posx
+    lda #140
+    sta Y_POS
+
+    ; test the bit of pattern that masks,x picks out
+    ; set: 40 pixels, clear: 16
+    lda #16
+    sta FORWARD
+
+    inx
+    cpx #8
+    bne post
+    brk
+
+pattern: .byte %10110010
+masks:   .byte %10000000, %01000000, %00100000, %00010000
+         .byte %00001000, %00000100, %00000010, %00000001
+`,
+    solution: `posx = $10
+
+    lda #1
+    sta PEN
+    lda #100
+    sta posx
+    ldx #0
+post:
+    lda posx
+    sta X_LO
+    clc
+    adc #12
+    sta posx
+    lda #140
+    sta Y_POS
+
+    lda pattern
+    and masks,x     ; only the bit for this post is left
+    beq short       ; 0: the bit was clear
+    lda #40
+    bne draw        ; A isn't 0: always jumps
+short:
+    lda #16
+draw:
+    sta FORWARD
+
+    inx
+    cpx #8
+    bne post
+    brk
+
+pattern: .byte %10110010
+masks:   .byte %10000000, %01000000, %00100000, %00010000
+         .byte %00001000, %00000100, %00000010, %00000001
+`,
+    rules: [uses('AND'), avoids('ASL'), avoids('LSR'), avoids('ROL'), avoids('ROR')],
+  },
+  {
+    id: 'digits',
+    lesson: 'Arithmetic · Division',
+    lessonId: 'division',
+    title: 'Digits as posts',
+    learn: 'Divide by 10 to split a number into its decimal digits.',
+    description: `Draw the decimal digits of \`number\` as posts, 10 pixels for each point of the digit. 173 gives posts of 10, 70 and 30 pixels, from left to right.
+
+The main program is written. It calls \`div10\` three times. Each call gives one digit, the ones first, so the posts are drawn from right to left. Write \`div10\`:
+
+- In: A, the number.
+- Out: A = the number ÷ 10, and the remainder in \`rem\`.
+- It may change X, but must keep Y: Y counts the digits.
+
+The simplest way is to subtract 10 until it doesn't fit, counting in X how many times it did.`,
+    starter: `value = $10         ; what's left of the number
+rem   = $11         ; div10 puts the remainder here
+posx  = $12         ; x of the next post
+tmp   = $13
+
+    lda #1
+    sta PEN
+    lda number
+    sta value
+    lda #200        ; the ones go on the right
+    sta posx
+    ldy #3          ; 3 digits
+digit:
+    lda value
+    jsr div10       ; A = value / 10, rem = value mod 10
+    sta value
+    lda posx        ; go to the bottom of the post
+    sta X_LO
+    lda #150
+    sta Y_POS
+    lda rem         ; height = digit * 10
+    asl a           ; * 2
+    sta tmp
+    asl a
+    asl a           ; * 8
+    clc
+    adc tmp         ; * 8 + * 2 = * 10
+    sta FORWARD
+    lda posx        ; the next digit goes to the left
+    sec
+    sbc #20
+    sta posx
+    dey
+    bne digit
+    brk
+
+; A = A / 10, and the remainder in rem. Keeps Y.
+div10:
+    ; your code here
+    rts
+
+number: .byte 173
+`,
+    solution: `value = $10
+rem   = $11
+posx  = $12
+tmp   = $13
+
+    lda #1
+    sta PEN
+    lda number
+    sta value
+    lda #200
+    sta posx
+    ldy #3
+digit:
+    lda value
+    jsr div10
+    sta value
+    lda posx
+    sta X_LO
+    lda #150
+    sta Y_POS
+    lda rem
+    asl a
+    sta tmp
+    asl a
+    asl a
+    clc
+    adc tmp
+    sta FORWARD
+    lda posx
+    sec
+    sbc #20
+    sta posx
+    dey
+    bne digit
+    brk
+
+div10:
+    ldx #0          ; the quotient
+    sec
+@loop:
+    sbc #10
+    bcc @done       ; below zero: 10 didn't fit any more
+    inx
+    bcs @loop       ; the carry is still set: always jumps
+@done:
+    adc #10         ; undo the last subtraction: the remainder
+    sta rem
+    txa
+    rts
+
+number: .byte 173
+`,
+  },
+  {
+    id: 'bcd-score',
+    lesson: 'Arithmetic · Decimal mode',
+    lessonId: 'division',
+    title: 'Keep score in decimal',
+    learn: 'Count in BCD with SED and ADC, and switch back to binary with CLD.',
+    description: `Add up the points in the table to a 4-digit score. The score is in BCD: each half of a byte is one decimal digit, so $0179 means 179. The routine \`show\` draws the 4 digits as posts, 10 pixels per point.
+
+In binary, the sum would come out as $010D, with a "digit" of 13. Add in decimal mode instead:
+
+1. \`SED\` turns decimal mode on.
+2. Add \`points,x\` to \`score\` with \`CLC\` and \`ADC\`, then add the carry to \`score+1\` with \`ADC #0\`.
+3. \`CLD\` turns it off again.
+
+Don't forget step 3. \`show\` adds numbers too, and it expects binary.`,
+    starter: `score = $10         ; 4 digits in BCD: score+1 = the left two, score = the right two
+posx  = $12
+tmp   = $13
+
+    lda #0
+    sta score
+    sta score+1
+    ldx #0
+add:
+    lda points,x
+    beq done
+    ; add points,x to the score, in decimal mode
+
+    inx
+    jmp add
+done:
+    jsr show
+    brk
+
+; Draw the 4 digits of score as posts.
+show:
+    lda #1
+    sta PEN
+    lda #100
+    sta posx
+    lda score+1
+    jsr two_digits
+    lda score
+    jmp two_digits  ; JSR + RTS in one
+
+; Draw the two digits in A.
+two_digits:
+    pha
+    lsr a
+    lsr a
+    lsr a
+    lsr a           ; the left digit
+    jsr post
+    pla
+    and #$0F        ; the right digit
+    jmp post
+
+; Draw a post of A * 10 pixels at posx, then move posx on.
+post:
+    asl a
+    sta tmp         ; * 2
+    asl a
+    asl a           ; * 8
+    clc
+    adc tmp         ; * 10
+    ldy posx
+    sty X_LO
+    ldy #150
+    sty Y_POS
+    sta FORWARD
+    lda posx
+    clc
+    adc #30
+    sta posx
+    rts
+
+points: .byte $45, $38, $27, $60, $09, 0
+`,
+    solution: `score = $10
+posx  = $12
+tmp   = $13
+
+    lda #0
+    sta score
+    sta score+1
+    ldx #0
+add:
+    lda points,x
+    beq done
+    sed             ; decimal mode on
+    clc
+    lda score
+    adc points,x
+    sta score
+    lda score+1
+    adc #0          ; the carry goes into the left two digits
+    sta score+1
+    cld             ; and off again
+    inx
+    jmp add
+done:
+    jsr show
+    brk
+
+show:
+    lda #1
+    sta PEN
+    lda #100
+    sta posx
+    lda score+1
+    jsr two_digits
+    lda score
+    jmp two_digits
+
+two_digits:
+    pha
+    lsr a
+    lsr a
+    lsr a
+    lsr a
+    jsr post
+    pla
+    and #$0F
+    jmp post
+
+post:
+    asl a
+    sta tmp
+    asl a
+    asl a
+    clc
+    adc tmp
+    ldy posx
+    sty X_LO
+    ldy #150
+    sty Y_POS
+    sta FORWARD
+    lda posx
+    clc
+    adc #30
+    sta posx
+    rts
+
+points: .byte $45, $38, $27, $60, $09, 0
+`,
+    rules: [uses('SED')],
   },
   {
     id: 'squares',

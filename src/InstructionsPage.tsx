@@ -155,13 +155,28 @@ function matches(entry: Entry, words: string[]) {
   return words.every((w) => entry.text.includes(w))
 }
 
+/**
+ * The entries to show for a search, in groups. An entry whose name is the
+ * query itself, like AND for "and", comes first in a group of its own:
+ * otherwise it would drown among every entry whose text has the word "and".
+ */
+export function search(query: string): { title: string; entries: Entry[] }[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean)
+  const q = words.join(' ')
+  const isExact = (e: Entry) => words.length > 0 && (e.id.toLowerCase() === q || e.title.toLowerCase() === q)
+  const exact = ALL_GROUPS.flatMap((g) => g.entries.filter(isExact))
+  const rest = ALL_GROUPS.map((g) => ({
+    ...g,
+    entries: g.entries.filter((e) => !isExact(e) && matches(e, words)),
+  })).filter((g) => g.entries.length > 0)
+  return exact.length ? [{ title: 'Best match', entries: exact }, ...rest] : rest
+}
+
 /** /instructions: every 6502 instruction and the assembler's syntax, with a search. */
 export default function InstructionsPage() {
   const [query, setQuery] = useState('')
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
-  const groups = ALL_GROUPS.map((g) => ({ ...g, entries: g.entries.filter((e) => matches(e, words)) })).filter(
-    (g) => g.entries.length > 0,
-  )
+  const groups = search(query)
   const shown = groups.reduce((n, g) => n + g.entries.length, 0)
 
   return (

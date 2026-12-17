@@ -183,6 +183,42 @@ handler:
     })
   })
 
+  describe('bits and division exercises', () => {
+    const find = (id: string) => EXERCISES.find((e) => e.id === id)!
+    /** The lengths of the lines a program draws. */
+    const lengths = async (source: string) =>
+      (await runProgram(source)).machine.chip.segments.map((s) => Math.round(Math.hypot(s.x2 - s.x1, s.y2 - s.y1)))
+
+    it('dashes: 24 pieces, half of them drawn', async () => {
+      expect(await lengths(find('dashes').solution!)).toEqual(Array(12).fill(10))
+    })
+
+    it('snap: the posts stand in the middle of their cells', async () => {
+      const { machine } = await runProgram(find('snap').solution!)
+      expect(machine.chip.segments.map((s) => s.x1)).toEqual([40, 72, 104, 136, 200, 232])
+    })
+
+    it('read-the-bits: tall posts for the 1 bits of %10110010', async () => {
+      expect(await lengths(find('read-the-bits').solution!)).toEqual([40, 16, 40, 40, 16, 16, 40, 16])
+    })
+
+    it('digits: 173 gives posts of 30, 70 and 10, drawn right to left', async () => {
+      expect(await lengths(find('digits').solution!)).toEqual([30, 70, 10])
+    })
+
+    it('bcd-score: 179 in decimal; binary addition or a missing CLD fails', async () => {
+      const ex = find('bcd-score')
+      expect(await lengths(ex.solution!)).toEqual([10, 70, 90]) // the leading 0 draws nothing
+      const binary = ex.solution!.replace('    sed             ; decimal mode on\n', '')
+      const stayDecimal = ex.solution!.replace('    cld             ; and off again\n', '')
+      expect(binary).not.toBe(ex.solution)
+      expect(stayDecimal).not.toBe(ex.solution)
+      expect(await lengths(binary)).toEqual([10, 130])
+      expect((await checkExercise(ex, binary)).passed).toBe(false)
+      expect((await checkExercise(ex, stayDecimal)).passed).toBe(false)
+    })
+  })
+
   it('reports byte limits', async () => {
     const ex = EXERCISES.find((e) => e.id === 'loop-square')!
     const unrolled = `lda #1\nsta PEN\n${'lda #60\nsta FORWARD\nlda #64\nsta TURN\n'.repeat(4)}brk`

@@ -1,6 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import { assembleWithCa65 } from './cc65/cc65'
-import { SYNTAX } from './InstructionsPage'
+import { search, SYNTAX } from './InstructionsPage'
+
+describe('the instruction search', () => {
+  it('puts the instruction named by the query first, ahead of every text that has the word', () => {
+    const groups = search('and')
+    expect(groups[0]).toMatchObject({ title: 'Best match', entries: [{ id: 'AND' }] })
+    expect(groups.slice(1).flatMap((g) => g.entries.map((e) => e.id))).toContain('LDA') // "Load and store"
+    expect(groups.slice(1).flatMap((g) => g.entries.map((e) => e.id))).not.toContain('AND')
+    expect(search('  Lda ')[0].entries.map((e) => e.id)).toEqual(['LDA'])
+  })
+
+  it('has no best match for a word that names nothing', () => {
+    expect(search('carry')[0].title).not.toBe('Best match')
+    expect(search('').map((g) => g.title)).not.toContain('Best match')
+  })
+})
 
 /** Symbols the examples use without defining them. */
 const PREAMBLE = 'draw_square = $0700\n'

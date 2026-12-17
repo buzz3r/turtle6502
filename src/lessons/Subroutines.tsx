@@ -113,6 +113,29 @@ square:
         somewhere random.
       </p>
 
+      <h2>Saving the flags, and the stack pointer</h2>
+      <p>
+        The flags can go on the stack too. <code>PHP</code> (push processor status) pushes all flags as one byte, and{' '}
+        <code>PLP</code> (pull processor status) puts them back. A subroutine that must not disturb the caller's carry,
+        or that switches on decimal mode for a moment, can wrap its work in them:
+      </p>
+      <CodeBlock>{`
+    php             ; save the flags
+    sed             ; decimal mode, just for this
+    ; ...
+    plp             ; the flags as they were: decimal mode off again
+`}</CodeBlock>
+      <p>
+        <code>PLA</code> right after a <code>PHP</code> gives you the flags as a byte in A, to look at or to store.
+      </p>
+      <p>
+        <code>TSX</code> copies the stack pointer into X, and <code>TXS</code> copies X into the stack pointer. With{' '}
+        <code>TSX</code>, a program can read the stack directly: after it, <code>$0101,x</code> is the byte pushed
+        last. <code>TXS</code> is mostly used once, at the very start of a program, with <code>ldx #$FF</code> and{' '}
+        <code>txs</code>, so the stack starts empty. It's also a way to throw away everything on the stack in one go,
+        for example to leave many nested calls at once after an error.
+      </p>
+
       <h2>Passing values in and out</h2>
       <p>
         Most subroutines take their inputs in registers: A, X and Y are the fastest way to hand over up to three bytes.
