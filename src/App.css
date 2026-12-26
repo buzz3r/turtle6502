@@ -1517,6 +1517,48 @@ main.lesson-page {
 .be-target.is-out {
   stroke: var(--bad);
 }
+.jump-widget svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  font-family: var(--mono);
+}
+.jump-held {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 2.5;
+}
+.jump-tapped {
+  fill: none;
+  stroke: var(--muted);
+  stroke-width: 2;
+  stroke-dasharray: 5 4;
+}
+.jump-release {
+  fill: var(--accent);
+}
+.jump-sliders {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 8px 20px;
+  margin-top: 8px;
+}
+.jump-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.jump-slider b {
+  color: var(--text);
+  font-family: var(--mono);
+  font-weight: normal;
+}
+.jump-slider input {
+  width: 100%;
+  accent-color: var(--accent);
+}
 .be-target-dot.is-out {
   fill: var(--bad);
 }

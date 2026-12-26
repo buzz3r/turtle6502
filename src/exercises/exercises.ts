@@ -3932,4 +3932,1095 @@ block:
 `,
     defaultSpeed: 4,
   },
+  {
+    id: 'frame-interrupt',
+    chip: 'pixel',
+    lessonId: 'frame-loop',
+    lesson: 'Game engine · The frame loop',
+    title: 'A game in the interrupt',
+    learn: 'Run a whole game frame in the frame interrupt, while the main program does nothing at all.',
+    frames: 100,
+    description: `Here the main program sets everything up, points \`IRQ_VECTOR\` at \`frame\`, enables \`IRQ_FRAME\`, and then does nothing but \`JMP idle\`. The game itself runs in the handler, once per frame, like on many consoles.
+
+The handler already moves the ball left and right: it adds \`dx\` to \`bx\` and turns \`dx\` around (from 1 to −1 or back) at the edges. Two things are missing:
+
+- Do the same for \`by\` and \`dy\`. The ball is 4 pixels high, so its edges are y = 0 and y = 28.
+- Acknowledge the frame event before \`RTI\`, or the handler runs again straight away.
+
+The handler doesn't save A: \`idle\` doesn't use it, so there's nothing to protect. The check runs 100 frames and compares where the ball is.`,
+    starter: `bx = $10            ; ball position
+by = $11
+dx = $12            ; ball speed: 1 or -1 ($FF)
+dy = $13
+
+    lda #<ball
+    sta SPR_LO
+    lda #>ball
+    sta SPR_HI
+    lda #5
+    sta bx
+    lda #3
+    sta by
+    lda #1
+    sta dx
+    sta dy
+    jsr draw
+
+    sei
+    lda #<frame
+    sta IRQ_VECTOR
+    lda #>frame
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+idle:
+    jmp idle        ; the game runs in the handler
+
+; One frame of the game.
+frame:
+    jsr draw        ; erase
+    lda bx          ; bx += dx
+    clc
+    adc dx
+    sta bx
+    beq @flip_x     ; at the left edge
+    cmp #60         ; or the right edge (the ball is 4 wide)?
+    bne @y
+@flip_x:
+    lda #0          ; dx = 0 - dx
+    sec
+    sbc dx
+    sta dx
+@y:
+    ; your code: the same for by and dy, edges 0 and 28
+
+    jsr draw
+    ; your code: acknowledge the frame event
+    rti
+
+draw:
+    lda bx
+    sta SPR_X
+    lda by
+    sta SPR_Y
+    lda #4
+    sta DRAW
+    rts
+
+ball:
+    .byte %01100000
+    .byte %11110000
+    .byte %11110000
+    .byte %01100000
+`,
+    solution: `bx = $10
+by = $11
+dx = $12
+dy = $13
+
+    lda #<ball
+    sta SPR_LO
+    lda #>ball
+    sta SPR_HI
+    lda #5
+    sta bx
+    lda #3
+    sta by
+    lda #1
+    sta dx
+    sta dy
+    jsr draw
+
+    sei
+    lda #<frame
+    sta IRQ_VECTOR
+    lda #>frame
+    sta IRQ_VECTOR+1
+    lda #IRQ_FRAME
+    sta IRQ_ENABLE
+    cli
+idle:
+    jmp idle
+
+frame:
+    jsr draw
+    lda bx
+    clc
+    adc dx
+    sta bx
+    beq @flip_x
+    cmp #60
+    bne @y
+@flip_x:
+    lda #0
+    sec
+    sbc dx
+    sta dx
+@y:
+    lda by          ; by += dy
+    clc
+    adc dy
+    sta by
+    beq @flip_y     ; at the top
+    cmp #28         ; or the bottom?
+    bne @draw
+@flip_y:
+    lda #0          ; dy = 0 - dy
+    sec
+    sbc dy
+    sta dy
+@draw:
+    jsr draw
+    lda #IRQ_FRAME  ; acknowledge
+    sta IRQ_FLAGS
+    rti
+
+draw:
+    lda bx
+    sta SPR_X
+    lda by
+    sta SPR_Y
+    lda #4
+    sta DRAW
+    rts
+
+ball:
+    .byte %01100000
+    .byte %11110000
+    .byte %11110000
+    .byte %01100000
+`,
+    defaultSpeed: 4,
+  },
+  {
+    id: 'new-presses',
+    chip: 'pixel',
+    lessonId: 'frame-loop',
+    lesson: 'Game engine · The frame loop',
+    title: 'Once per press',
+    learn: 'Find the keys pressed in this frame, as opposed to held, with EOR and AND.',
+    frames: 70,
+    input: [
+      { frame: 10, key: 6, down: true },
+      { frame: 30, key: 6, down: false },
+      { frame: 35, key: 2, down: true },
+      { frame: 36, key: 2, down: false },
+      { frame: 40, key: 2, down: true },
+      { frame: 41, key: 2, down: false },
+      { frame: 45, key: 6, down: true },
+      { frame: 45, key: 2, down: true },
+      { frame: 50, key: 6, down: false },
+      { frame: 50, key: 2, down: false },
+      { frame: 55, key: 6, down: true },
+      { frame: 56, key: 6, down: false },
+      { frame: 58, key: 6, down: true },
+      { frame: 59, key: 6, down: false },
+    ],
+    description: `The pen moves 2 pixels with → (key 6) and 2 pixels up with ↑ (key 2), and lights a pixel wherever it stops. Right now it reacts to \`KEYS_LO\` directly, so it moves every frame while a key is held. Make it move once per press instead.
+
+Each frame, compare the keys with the ones of the last frame. A key was pressed in this frame if its bit is 1 now and was 0 before. \`EOR\` of the two finds the bits that changed, and \`AND\` with the keys now keeps those that went down. Store the result in \`new\`, and remember the keys in \`old\` for the next frame.
+
+Don't use \`KEY\`: it only holds one key. The check presses → and ↑ in the same frame once, and expects both steps.
+
+The check runs 70 frames: → held for a third of a second (one step), ↑ twice, → and ↑ together, then → twice.`,
+    starter: `px   = $10          ; the pen
+py   = $11
+keys = $12          ; the keys held in this frame
+old  = $13          ; the keys held in the last frame
+new  = $14          ; the keys pressed in this frame
+
+    lda #<dot
+    sta SPR_LO
+    lda #>dot
+    sta SPR_HI
+    lda #4
+    sta px
+    lda #28
+    sta py
+    lda #0
+    sta old
+    jsr plot
+
+loop:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+
+    lda KEYS_LO
+    sta keys
+    ; your code: keep only the keys that went down, and update old
+    sta new
+
+    lda new
+    and #%01000000  ; key 6: right
+    beq @up
+    inc px
+    inc px
+    jsr plot
+@up:
+    lda new
+    and #%00000100  ; key 2: up
+    beq loop
+    dec py
+    dec py
+    jsr plot
+    jmp loop
+
+; Light the pixel at px, py.
+plot:
+    lda px
+    sta SPR_X
+    lda py
+    sta SPR_Y
+    lda #1
+    sta DRAW
+    rts
+
+dot:
+    .byte %10000000
+`,
+    solution: `px   = $10
+py   = $11
+keys = $12
+old  = $13
+new  = $14
+
+    lda #<dot
+    sta SPR_LO
+    lda #>dot
+    sta SPR_HI
+    lda #4
+    sta px
+    lda #28
+    sta py
+    lda #0
+    sta old
+    jsr plot
+
+loop:
+    lda FRAME
+@wait:
+    cmp FRAME
+    beq @wait
+
+    lda KEYS_LO
+    sta keys
+    eor old         ; the keys that changed
+    and keys        ; ... and are down now
+    sta new
+    lda keys        ; for the next frame
+    sta old
+
+    lda new
+    and #%01000000
+    beq @up
+    inc px
+    inc px
+    jsr plot
+@up:
+    lda new
+    and #%00000100
+    beq loop
+    dec py
+    dec py
+    jsr plot
+    jmp loop
+
+plot:
+    lda px
+    sta SPR_X
+    lda py
+    sta SPR_Y
+    lda #1
+    sta DRAW
+    rts
+
+dot:
+    .byte %10000000
+`,
+    rules: [uses('EOR')],
+    defaultSpeed: 4,
+  },
+  {
+    id: 'fall-graph',
+    chip: 'pixel',
+    lessonId: 'fixed-point',
+    lesson: 'Game engine · Fixed-point motion',
+    title: 'Falling faster',
+    learn: 'Add gravity to a speed in 8.8 fixed point, and stop it at a top speed.',
+    frames: 50,
+    description: `A dot falls from the top of the screen. Every frame, the program lights a pixel at x = the frame number and y = the dot's height, so the screen shows a graph of the fall.
+
+The position and the speed are both 8.8 fixed point: a byte of whole pixels and a byte of 1/256 pixels. Adding the speed to the position is already there. Your part comes after it:
+
+- Add \`GRAVITY\` to the speed: to \`v_frac\`, with the carry going on into \`v\`.
+- Then, if \`v\` has reached \`MAX\`, set the speed to exactly \`MAX\` pixels: \`v\` = \`MAX\`, \`v_frac\` = 0.
+
+The graph curves while the dot speeds up, and turns into a straight line at the top speed. The check runs 50 frames.`,
+    starter: `GRAVITY = $10       ; 16/256 = 1/16 pixel per frame, added every frame
+MAX     = 1         ; top speed: 1 pixel per frame
+POINTS  = 40
+
+t        = $10      ; the frame number: x of the next point
+pos_frac = $11      ; the height: fraction
+pos      = $12      ;   and pixels
+v_frac   = $13      ; the speed: fraction
+v        = $14      ;   and pixels
+
+    lda #<dot
+    sta SPR_LO
+    lda #>dot
+    sta SPR_HI
+    lda #0
+    sta t
+    sta pos_frac
+    sta pos
+    sta v_frac
+    sta v
+
+loop:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr plot
+
+    clc             ; position += speed
+    lda pos_frac
+    adc v_frac
+    sta pos_frac
+    lda pos
+    adc v
+    sta pos
+
+    ; your code: speed += GRAVITY, at most MAX
+
+    inc t
+    lda t
+    cmp #POINTS
+    bne loop
+done:
+    jmp done
+
+; Light the pixel at t, y.
+plot:
+    lda t
+    sta SPR_X
+    lda pos
+    sta SPR_Y
+    lda #1
+    sta DRAW
+    rts
+
+dot:
+    .byte %10000000
+`,
+    solution: `GRAVITY = $10
+MAX     = 1
+POINTS  = 40
+
+t        = $10
+pos_frac = $11
+pos      = $12
+v_frac   = $13
+v        = $14
+
+    lda #<dot
+    sta SPR_LO
+    lda #>dot
+    sta SPR_HI
+    lda #0
+    sta t
+    sta pos_frac
+    sta pos
+    sta v_frac
+    sta v
+
+loop:
+    lda FRAME
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr plot
+
+    clc
+    lda pos_frac
+    adc v_frac
+    sta pos_frac
+    lda pos
+    adc v
+    sta pos
+
+    clc             ; speed += GRAVITY
+    lda v_frac
+    adc #GRAVITY
+    sta v_frac
+    lda v
+    adc #0          ; the carry from the fraction
+    sta v
+    cmp #MAX        ; at the top speed?
+    bcc @next
+    lda #MAX        ; then exactly MAX pixels
+    sta v
+    lda #0
+    sta v_frac
+@next:
+
+    inc t
+    lda t
+    cmp #POINTS
+    bne loop
+done:
+    jmp done
+
+plot:
+    lda t
+    sta SPR_X
+    lda pos
+    sta SPR_Y
+    lda #1
+    sta DRAW
+    rts
+
+dot:
+    .byte %10000000
+`,
+    defaultSpeed: 4,
+  },
+  {
+    id: 'variable-jump',
+    chip: 'pixel',
+    lessonId: 'fixed-point',
+    lesson: 'Game engine · Fixed-point motion',
+    title: 'Hold to jump higher',
+    learn: 'Use weak gravity while the jump key is held on the way up, and strong gravity otherwise.',
+    frames: 70,
+    input: [
+      { frame: 4, key: 5, down: true },
+      { frame: 30, key: 5, down: false },
+      { frame: 40, key: 5, down: true },
+      { frame: 43, key: 5, down: false },
+    ],
+    description: `As in the last exercise, the screen shows a graph: x is the frame number, y the height. Space (key 5) starts a jump with a speed of −1.25 pixels per frame, $FEC0 in 8.8 fixed point. Negative is up.
+
+\`choose_gravity\` sets the gravity for this frame. Right now it always picks the strong \`GRAV_FALL\`, so every jump is a short hop. Make the jump depend on how long space is held: pick the weak \`GRAV_HOLD\` while the dot is still rising (\`v\` is negative) and space is held. Falling, or with space released, it stays \`GRAV_FALL\`.
+
+The check runs 70 frames: it holds space for 26 frames (a high jump), then taps it for 3 frames (a low one).`,
+    starter: `GROUND    = 28      ; y when standing
+JUMP_HI   = $FE     ; start speed -1.25 = $FEC0
+JUMP_LO   = $C0
+GRAV_HOLD = $10     ; gravity while rising with space held: 1/16
+GRAV_FALL = $30     ; gravity otherwise: 3/16
+POINTS    = 64
+
+t        = $10      ; the frame number: x of the next point
+pos_frac = $11      ; the height
+pos      = $12
+v_frac   = $13      ; the speed, negative = up
+v        = $14
+grounded = $15      ; 1 = standing on the ground
+grav     = $16      ; the gravity for this frame
+
+    lda #<dot
+    sta SPR_LO
+    lda #>dot
+    sta SPR_HI
+    lda #0
+    sta t
+    sta pos_frac
+    sta v_frac
+    sta v
+    lda #GROUND
+    sta pos
+    lda #1
+    sta grounded
+
+loop:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr plot
+
+    lda grounded
+    beq @air
+    lda KEYS_LO
+    and #%00100000  ; key 5: space
+    beq @next
+    lda #JUMP_LO    ; jump!
+    sta v_frac
+    lda #JUMP_HI
+    sta v
+    lda #0
+    sta grounded
+@air:
+    jsr choose_gravity
+    clc             ; speed += gravity
+    lda v_frac
+    adc grav
+    sta v_frac
+    lda v
+    adc #0
+    sta v
+    clc             ; position += speed
+    lda pos_frac
+    adc v_frac
+    sta pos_frac
+    lda pos
+    adc v
+    sta pos
+    lda v           ; still rising?
+    bmi @next
+    lda pos         ; or not yet down?
+    cmp #GROUND
+    bcc @next
+    lda #GROUND     ; landed
+    sta pos
+    lda #0
+    sta pos_frac
+    sta v_frac
+    sta v
+    lda #1
+    sta grounded
+@next:
+    inc t
+    lda t
+    cmp #POINTS
+    bne loop
+done:
+    jmp done
+
+; Set grav for this frame.
+choose_gravity:
+    lda #GRAV_FALL
+    sta grav
+    rts
+
+; Light the pixel at t, y.
+plot:
+    lda t
+    sta SPR_X
+    lda pos
+    sta SPR_Y
+    lda #1
+    sta DRAW
+    rts
+
+dot:
+    .byte %10000000
+`,
+    solution: `GROUND    = 28
+JUMP_HI   = $FE
+JUMP_LO   = $C0
+GRAV_HOLD = $10
+GRAV_FALL = $30
+POINTS    = 64
+
+t        = $10
+pos_frac = $11
+pos      = $12
+v_frac   = $13
+v        = $14
+grounded = $15
+grav     = $16
+
+    lda #<dot
+    sta SPR_LO
+    lda #>dot
+    sta SPR_HI
+    lda #0
+    sta t
+    sta pos_frac
+    sta v_frac
+    sta v
+    lda #GROUND
+    sta pos
+    lda #1
+    sta grounded
+
+loop:
+    lda FRAME
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr plot
+
+    lda grounded
+    beq @air
+    lda KEYS_LO
+    and #%00100000
+    beq @next
+    lda #JUMP_LO
+    sta v_frac
+    lda #JUMP_HI
+    sta v
+    lda #0
+    sta grounded
+@air:
+    jsr choose_gravity
+    clc
+    lda v_frac
+    adc grav
+    sta v_frac
+    lda v
+    adc #0
+    sta v
+    clc
+    lda pos_frac
+    adc v_frac
+    sta pos_frac
+    lda pos
+    adc v
+    sta pos
+    lda v
+    bmi @next
+    lda pos
+    cmp #GROUND
+    bcc @next
+    lda #GROUND
+    sta pos
+    lda #0
+    sta pos_frac
+    sta v_frac
+    sta v
+    lda #1
+    sta grounded
+@next:
+    inc t
+    lda t
+    cmp #POINTS
+    bne loop
+done:
+    jmp done
+
+choose_gravity:
+    lda #GRAV_FALL
+    sta grav
+    lda v
+    bpl @done       ; falling: always strong
+    lda KEYS_LO
+    and #%00100000
+    beq @done       ; space released
+    lda #GRAV_HOLD
+    sta grav
+@done:
+    rts
+
+plot:
+    lda t
+    sta SPR_X
+    lda pos
+    sta SPR_Y
+    lda #1
+    sta DRAW
+    rts
+
+dot:
+    .byte %10000000
+`,
+    defaultSpeed: 4,
+  },
+  {
+    id: 'box-overlap',
+    chip: 'pixel',
+    lessonId: 'collision',
+    lesson: 'Game engine · Collision',
+    title: 'Do the boxes touch?',
+    learn: 'Test two boxes for overlap one axis at a time, and return the answer in the carry.',
+    description: `\`boxes\` holds 7 boxes of 4 bytes each: left, top, right, bottom. The main program tests box 0 against each of the others with \`overlap\` and draws the answer: 1 if they overlap, 0 if not. Write \`overlap\`.
+
+It gets the offsets of the two boxes in X and Y (0, 4, 8 …). Two boxes overlap on one axis if each one's low edge is at most the other one's high edge: a.left ≤ b.right and b.left ≤ a.right. They overlap if that holds for x and for y. Edges that touch count.
+
+Because top and bottom follow left and right, the same code checks both axes: run it once, add 1 to X and Y, and run it again. Return with the carry set for an overlap and clear for none.
+
+The answers should read 0 1 0 1 1 1.`,
+    starter: `n    = $10          ; the box to test against box 0
+axes = $11          ; for overlap: the axes still to check
+
+    lda #1
+    sta n
+next:
+    ldx #0          ; box 0
+    lda n           ; box n: offset n * 4
+    asl
+    asl
+    tay
+    jsr overlap
+    lda #0          ; the carry becomes 0 or 1
+    rol a
+    sta FONT
+    lda n           ; x = n * 8 - 4
+    asl
+    asl
+    asl
+    sec
+    sbc #4
+    sta SPR_X
+    lda #13
+    sta SPR_Y
+    lda #5
+    sta DRAW
+    inc n
+    lda n
+    cmp #7
+    bne next
+    brk
+
+; Do boxes X and Y overlap? Carry set if they do.
+overlap:
+    ; your code here
+    clc
+    rts
+
+;           left top right bottom
+boxes: .byte 10,  10,  17,  17      ; 0: the one to test against
+       .byte 20,  10,  27,  17      ; 1: to the right of it
+       .byte 14,  14,  21,  21      ; 2: overlapping its corner
+       .byte 12,  20,  15,  25      ; 3: below it
+       .byte 17,   5,  22,  10      ; 4: touching its corner
+       .byte  0,   0,  40,  30      ; 5: around it
+       .byte 11,  11,  12,  12      ; 6: inside it
+`,
+    solution: `n    = $10
+axes = $11
+
+    lda #1
+    sta n
+next:
+    ldx #0
+    lda n
+    asl
+    asl
+    tay
+    jsr overlap
+    lda #0
+    rol a
+    sta FONT
+    lda n
+    asl
+    asl
+    asl
+    sec
+    sbc #4
+    sta SPR_X
+    lda #13
+    sta SPR_Y
+    lda #5
+    sta DRAW
+    inc n
+    lda n
+    cmp #7
+    bne next
+    brk
+
+overlap:
+    lda #2          ; two axes: x, then y
+    sta axes
+@axis:
+    lda boxes+2,y   ; b.right ≥ a.left?
+    cmp boxes,x
+    bcc @apart
+    lda boxes+2,x   ; a.right ≥ b.left?
+    cmp boxes,y
+    bcc @apart
+    inx             ; from left/right to top/bottom
+    iny
+    dec axes
+    bne @axis
+    rts             ; carry still set from the last CMP
+@apart:
+    rts             ; carry clear from the BCC
+
+boxes: .byte 10,  10,  17,  17
+       .byte 20,  10,  27,  17
+       .byte 14,  14,  21,  21
+       .byte 12,  20,  15,  25
+       .byte 17,   5,  22,  10
+       .byte  0,   0,  40,  30
+       .byte 11,  11,  12,  12
+`,
+  },
+  {
+    id: 'land-on-tiles',
+    chip: 'pixel',
+    lessonId: 'collision',
+    lesson: 'Game engine · Collision',
+    title: 'Land on the platforms',
+    learn: 'Find the tile under a point with shifts and a mask, and use it to land on platforms.',
+    frames: 60,
+    description: `The level is a map of 8 × 4 tiles, each 8 × 8 pixels: 32 bytes in \`map\`, a row of 8 after the other, 1 for a solid tile. Five balls fall onto it, one after the other, 3 pixels per frame. After each step, \`drop\` asks \`solid\` about the two points under the ball's feet, and if either is in a solid tile, it puts the ball on top of that tile.
+
+Write \`solid\`. It gets a point in X (x) and Y (y), and returns the tile there in A, with Z set if the tile is empty. The tile's number in the map is
+
+  row × 8 + column = (y ÷ 8) × 8 + x ÷ 8
+
+x ÷ 8 is three \`LSR\`. (y ÷ 8) × 8 is y with its low 3 bits cleared: \`AND #%11111000\`.
+
+The ball at x = 22 stands half on a platform: it must land there because one of its feet does. The check runs 60 frames.`,
+    starter: `SPEED = 3           ; pixels per frame
+
+bx   = $10          ; the ball
+by   = $11
+col  = $12          ; for solid
+i    = $13
+
+    lda #<tile      ; draw the map
+    sta SPR_LO
+    lda #>tile
+    sta SPR_HI
+    ldx #0
+@tile:
+    lda map,x
+    beq @empty
+    txa             ; x = column * 8
+    and #%00000111
+    asl
+    asl
+    asl
+    sta SPR_X
+    txa             ; y = row * 8
+    and #%11111000
+    sta SPR_Y
+    lda #8
+    sta DRAW
+@empty:
+    inx
+    cpx #32
+    bne @tile
+
+    lda #<ball
+    sta SPR_LO
+    lda #>ball
+    sta SPR_HI
+    lda #0
+    sta i
+@ball:
+    ldx i
+    lda drops,x
+    jsr drop
+    inc i
+    lda i
+    cmp #5
+    bne @ball
+done:
+    jmp done
+
+; Drop a ball at x = A until it lands.
+drop:
+    sta bx
+    lda #0
+    sta by
+    jsr draw
+@fall:
+    lda FRAME       ; wait for the next frame
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr draw        ; erase
+    lda by
+    clc
+    adc #SPEED
+    sta by
+    adc #4          ; the feet: y + 4
+    tay
+    ldx bx          ; left foot
+    jsr solid
+    bne @land
+    lda by
+    clc
+    adc #4
+    tay
+    lda bx          ; right foot: x + 3
+    clc
+    adc #3
+    tax
+    jsr solid
+    bne @land
+    jsr draw
+    jmp @fall
+@land:
+    lda by          ; on top of the tile under the feet
+    clc
+    adc #4
+    and #%11111000
+    sec
+    sbc #4
+    sta by
+    jmp draw
+
+; The tile at x = X, y = Y in A; Z set if it's empty.
+solid:
+    ; your code here
+    lda #0
+    rts
+
+draw:
+    lda bx
+    sta SPR_X
+    lda by
+    sta SPR_Y
+    lda #4
+    sta DRAW
+    rts
+
+drops: .byte 10, 22, 38, 44, 58
+
+map:   .byte 0, 0, 0, 0, 0, 0, 0, 0
+       .byte 0, 0, 0, 0, 0, 1, 1, 0
+       .byte 0, 1, 1, 0, 0, 0, 0, 0
+       .byte 1, 1, 1, 1, 1, 1, 1, 1
+
+tile:  .byte %11111111
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %11111111
+
+ball:  .byte %01100000
+       .byte %11110000
+       .byte %11110000
+       .byte %01100000
+`,
+    solution: `SPEED = 3
+
+bx   = $10
+by   = $11
+col  = $12
+i    = $13
+
+    lda #<tile
+    sta SPR_LO
+    lda #>tile
+    sta SPR_HI
+    ldx #0
+@tile:
+    lda map,x
+    beq @empty
+    txa
+    and #%00000111
+    asl
+    asl
+    asl
+    sta SPR_X
+    txa
+    and #%11111000
+    sta SPR_Y
+    lda #8
+    sta DRAW
+@empty:
+    inx
+    cpx #32
+    bne @tile
+
+    lda #<ball
+    sta SPR_LO
+    lda #>ball
+    sta SPR_HI
+    lda #0
+    sta i
+@ball:
+    ldx i
+    lda drops,x
+    jsr drop
+    inc i
+    lda i
+    cmp #5
+    bne @ball
+done:
+    jmp done
+
+drop:
+    sta bx
+    lda #0
+    sta by
+    jsr draw
+@fall:
+    lda FRAME
+@wait:
+    cmp FRAME
+    beq @wait
+    jsr draw
+    lda by
+    clc
+    adc #SPEED
+    sta by
+    adc #4
+    tay
+    ldx bx
+    jsr solid
+    bne @land
+    lda by
+    clc
+    adc #4
+    tay
+    lda bx
+    clc
+    adc #3
+    tax
+    jsr solid
+    bne @land
+    jsr draw
+    jmp @fall
+@land:
+    lda by
+    clc
+    adc #4
+    and #%11111000
+    sec
+    sbc #4
+    sta by
+    jmp draw
+
+solid:
+    txa             ; column = x / 8
+    lsr
+    lsr
+    lsr
+    sta col
+    tya             ; row * 8 = y without its low 3 bits
+    and #%11111000
+    clc
+    adc col
+    tax
+    lda map,x       ; sets Z for an empty tile
+    rts
+
+draw:
+    lda bx
+    sta SPR_X
+    lda by
+    sta SPR_Y
+    lda #4
+    sta DRAW
+    rts
+
+drops: .byte 10, 22, 38, 44, 58
+
+map:   .byte 0, 0, 0, 0, 0, 0, 0, 0
+       .byte 0, 0, 0, 0, 0, 1, 1, 0
+       .byte 0, 1, 1, 0, 0, 0, 0, 0
+       .byte 1, 1, 1, 1, 1, 1, 1, 1
+
+tile:  .byte %11111111
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %10000001
+       .byte %11111111
+
+ball:  .byte %01100000
+       .byte %11110000
+       .byte %11110000
+       .byte %01100000
+`,
+    rules: [uses('LSR')],
+    defaultSpeed: 4,
+  },
 ]

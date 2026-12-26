@@ -16,11 +16,12 @@ const run = async (source: string) => {
 }
 
 describe('The Pixel Chip lesson', () => {
-  it('exists, and every Pixel Chip exercise links to it', () => {
+  it('exists, and every Pixel Chip exercise links to it or to a game engine lesson', () => {
     expect(findLesson('pixel-chip')?.topic).toBe('Pixel Chip')
     const pixel = EXERCISES.filter((e) => e.chip === 'pixel')
     expect(pixel.length).toBeGreaterThan(0)
-    expect(pixel.filter((e) => e.lessonId !== 'pixel-chip').map((e) => e.id)).toEqual([])
+    const linked = (id?: string) => id === 'pixel-chip' || (id !== undefined && findLesson(id)?.topic === 'Game engine')
+    expect(pixel.filter((e) => !linked(e.lessonId)).map((e) => e.id)).toEqual([])
   })
 
   it('finds pixel (x, y) in byte SCREEN + y × 8 + x ÷ 8, bit 7 − (x mod 8)', async () => {

@@ -4,8 +4,11 @@ import { AddSubtract } from './AddSubtract'
 import { AddressModes } from './AddressModes'
 import { BitsMasks } from './BitsMasks'
 import { Branches } from './Branches'
+import { Collision } from './Collision'
 import { Division } from './Division'
 import { FirstSteps } from './FirstSteps'
+import { FixedPoint } from './FixedPoint'
+import { FrameLoop } from './FrameLoop'
 import { Indexed } from './Indexed'
 import { Indirect } from './Indirect'
 import { Interrupts } from './Interrupts'
@@ -125,6 +128,30 @@ export const LESSONS: Lesson[] = [
     summary:
       'A screen for games: the screen as memory, sprites drawn with XOR, collisions, the hex font, the keypad, timers and sound, and state machines.',
     Content: PixelChipLesson,
+  },
+  {
+    id: 'frame-loop',
+    topic: 'Game engine',
+    title: 'The frame loop',
+    summary:
+      'What a real NES game does every frame: the whole game in the frame interrupt, picture first, keys pressed versus held, and jump tables after the JSR.',
+    Content: FrameLoop,
+  },
+  {
+    id: 'fixed-point',
+    topic: 'Game engine',
+    title: 'Fixed-point motion',
+    summary:
+      'Positions and speeds with fractions of a pixel, gravity, a top speed, negative speeds, and why holding the button makes a jump higher.',
+    Content: FixedPoint,
+  },
+  {
+    id: 'collision',
+    topic: 'Game engine',
+    title: 'Collision',
+    summary:
+      'Hitboxes compared one axis at a time, the level as a map of tiles, the points to test, and landing exactly on top.',
+    Content: Collision,
   },
 ]
 
