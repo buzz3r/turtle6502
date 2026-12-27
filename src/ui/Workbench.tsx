@@ -10,6 +10,7 @@ import { CHIPS, type ChipId } from '../exercises/chips'
 import { CYCLES_PER_FRAME } from '../machine/chip'
 import { Machine } from '../machine/machine'
 import { STORAGE } from '../storage'
+import { breakpointAddresses, moveBreakpoints } from './breakpoints'
 import { VIEWS } from './chipViews'
 import { CpuPanel } from './CpuPanel'
 import { Editor } from './Editor'
@@ -119,6 +120,12 @@ export function Workbench({
   const [speed, setSpeed] = useState(defaultSpeed)
   const [tick, setTick] = useState(0)
   const [showGoal, setShowGoal] = useState(true)
+  /** Source lines with a breakpoint. */
+  const [breakpoints, setBreakpoints] = useState<ReadonlySet<number>>(() => new Set())
+  /** The run stopped at a breakpoint and the machine waits there. */
+  const [atBreakpoint, setAtBreakpoint] = useState(false)
+  /** The machine was just loaded or reset: nothing has run since. */
+  const freshRef = useRef(true)
   const redraw = () => setTick((t) => t + 1)
   const isLoaded = loaded === source
 
@@ -133,6 +140,8 @@ export function Workbench({
     if (!asm) return
     machine.load(asm)
     setLoaded(source)
+    setAtBreakpoint(false)
+    freshRef.current = true
     onRestartRef.current?.()
     redraw()
   }, [machine, asm, source])
@@ -143,6 +152,7 @@ export function Workbench({
   useEffect(() => {
     setRunning(false)
     setSpeed(defaultSpeed)
+    setBreakpoints(new Set())
     machine.load(emptyProgram())
     setLoaded(null)
     onRestartRef.current?.()
@@ -162,6 +172,18 @@ export function Workbench({
     if (program) onHaltRef.current?.(program)
   }, [machine])
 
+  // The addresses the run loop stops at. The loop reads them on every frame,
+  // so a breakpoint set or cleared while the program runs counts right away.
+  const program = isLoaded ? machine.loadedProgram : null
+  const breakAddrs = useMemo(
+    () => breakpointAddresses(program?.addrToLine ?? new Map(), breakpoints),
+    [program, breakpoints],
+  )
+  const breakAddrsRef = useRef(breakAddrs)
+  useEffect(() => {
+    breakAddrsRef.current = breakAddrs
+  })
+
   // The run loop: executes instructions on every animation frame.
   useEffect(() => {
     if (!running) return
@@ -169,19 +191,29 @@ export function Workbench({
     let raf = 0
     let last = performance.now()
     let budget = 1 // run the first instruction right away
+    // Run on from where the machine waits, past a breakpoint there; a program
+    // that has not started yet stops at a breakpoint on its first instruction.
+    let resume = !freshRef.current
+    freshRef.current = false
     const frame = (now: number) => {
+      let stop: 'halt' | 'break' | 'limit'
       if ('ips' in sp) {
         budget += ((now - last) / 1000) * sp.ips
-        let n = Math.floor(budget)
+        const n = Math.floor(budget)
         budget -= n
-        while (n-- > 0 && machine.step());
+        stop = machine.run({ instructions: n }, breakAddrsRef.current, resume)
+        if (n > 0) resume = false
       } else {
-        machine.runCycles(sp.cyclesPerFrame)
+        stop = machine.run({ cycles: sp.cyclesPerFrame }, breakAddrsRef.current, resume)
+        resume = false
       }
       last = now
       redraw()
-      if (machine.halted) afterHalt()
-      else raf = requestAnimationFrame(frame)
+      if (stop === 'halt') afterHalt()
+      else if (stop === 'break') {
+        setRunning(false)
+        setAtBreakpoint(true)
+      } else raf = requestAnimationFrame(frame)
     }
     raf = requestAnimationFrame(frame)
     return () => cancelAnimationFrame(raf)
@@ -199,15 +231,19 @@ export function Workbench({
     if (!prepare()) return
     if (machine.halted) {
       machine.reset()
+      freshRef.current = true
       onRestartRef.current?.()
     }
+    setAtBreakpoint(false)
     setRunning(true)
   }
 
   const onStep = () => {
     if (!prepare()) return
     setRunning(false)
+    setAtBreakpoint(false)
     if (machine.halted) return
+    freshRef.current = false
     machine.step()
     if (machine.halted) afterHalt()
     redraw()
@@ -219,9 +255,17 @@ export function Workbench({
   }
 
   const edit = (value: string) => {
+    setBreakpoints((lines) => moveBreakpoints(lines, source, value))
     onEdit(value)
     setRunning(false)
   }
+
+  const toggleBreakpoint = (line: number) =>
+    setBreakpoints((lines) => {
+      const next = new Set(lines)
+      if (!next.delete(line)) next.add(line)
+      return next
+    })
 
   // Keyboard shortcuts: Ctrl/Cmd+Enter = run/pause, F10 = step.
   const shortcuts = useRef({ onRun, onStep })
@@ -260,7 +304,10 @@ export function Workbench({
       ? undefined
       : `minmax(${COLUMN_MIN.left}px, ${leftWidth}px) minmax(${COLUMN_MIN.mid}px, 1fr) auto`
 
-  const currentLine = isLoaded && !(machine.halted?.reason === 'rts') ? machine.currentLine : undefined
+  /** Lines with an instruction: only there does a breakpoint stop the program. */
+  const codeLines = useMemo(() => new Set(shownAsm?.addrToLine.values()), [shownAsm])
+
+  const currentLine = isLoaded &&!(machine.halted?.reason === 'rts') ? machine.currentLine : undefined
 
   return (
     <main ref={mainRef} style={{ gridTemplateColumns: columns }}>
@@ -274,6 +321,9 @@ export function Workbench({
           handler={currentLine ? machine.inHandler : null}
           errors={shownAsm?.errors ?? []}
           symbols={chip.def.symbols}
+          breakpoints={breakpoints}
+          codeLines={codeLines}
+          onToggleBreakpoint={toggleBreakpoint}
           widthHandle={widthHandle}
         />
 
@@ -314,6 +364,9 @@ export function Workbench({
         </div>
 
         {machine.halted && isLoaded && <div className="halt">{machine.halted.message}</div>}
+        {atBreakpoint && !running && isLoaded && !machine.halted && (
+          <div className="halt">Stopped at the breakpoint on line {currentLine}. Run goes on from here.</div>
+        )}
 
         {result}
       </div>

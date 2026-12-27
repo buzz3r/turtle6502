@@ -120,7 +120,7 @@ export class Machine<C extends Chip = TurtleChip> implements Bus {
       this.nmiPending = false
       return this.takeInterrupt('NMI', NMI_VECTOR, () => (this.cpu.nmi(), true))
     }
-    if (this.chip.irqLine && !this.cpu.flag(FLAG.I)) return this.takeInterrupt('IRQ', IRQ_VECTOR, () => this.cpu.irq())
+    if (this.irqWaiting) return this.takeInterrupt('IRQ', IRQ_VECTOR, () => this.cpu.irq())
     const pc = this.cpu.pc
     if (this.ram[pc] === 0x00) {
       this.halted =
@@ -174,6 +174,38 @@ export class Machine<C extends Chip = TurtleChip> implements Bus {
     const end = this.cpu.cycles + cycles
     while (this.cpu.cycles < end) if (!this.step()) return false
     return true
+  }
+
+  /**
+   * Run until halted, until the next instruction is at one of `breakpoints`,
+   * or until the limit is used up. A breakpoint stops the machine when its
+   * instruction is about to run, not when an interrupt is taken first. With
+   * `resume`, the instruction at the current PC runs even if it has a
+   * breakpoint, so running on from a breakpoint gets past it.
+   */
+  run(
+    limit: { cycles: number } | { instructions: number },
+    breakpoints: ReadonlySet<number>,
+    resume = false,
+  ): 'halt' | 'break' | 'limit' {
+    const endCycles = 'cycles' in limit ? this.cpu.cycles + limit.cycles : Infinity
+    let left = 'instructions' in limit ? limit.instructions : Infinity
+    /** The breakpoint being resumed from, until its instruction has run. */
+    let skip = resume ? this.cpu.pc : -1
+    while (left > 0 && this.cpu.cycles < endCycles) {
+      if (this.halted) return 'halt'
+      const interrupt = this.nmiPending || this.irqWaiting
+      if (!interrupt && this.cpu.pc !== skip && breakpoints.has(this.cpu.pc)) return 'break'
+      if (!interrupt) skip = -1
+      if (!this.step()) return 'halt'
+      left--
+    }
+    return this.halted ? 'halt' : 'limit'
+  }
+
+  /** The next step enters the IRQ handler instead of running an instruction. */
+  private get irqWaiting(): boolean {
+    return this.chip.irqLine && !this.cpu.flag(FLAG.I)
   }
 
   /** The program currently loaded. */
