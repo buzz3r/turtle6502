@@ -217,22 +217,180 @@ draw:
         <code>SPR_HI</code> to its picture; then draw 5 rows as usual. The widget above has a digit picker to try it.
       </p>
       <p>
-        A byte shows as two hex digits. Four <code>LSR</code> move the high digit into the low 4 bits, and{' '}
-        <code>AND #$0F</code> keeps only the low digit:
+        A player expects a score in decimal: ten points should read 10, not 0A. So keep the score in{' '}
+        <em>BCD</em> (binary-coded decimal), as the <a href={lessonUrl('division')}>Division</a> lesson shows: each
+        half of the byte holds one decimal digit, 0 to 9. The score 47 is stored as <code>$47</code>, and{' '}
+        <code>SED</code> makes <code>ADC</code> count in decimal, so <code>$09</code> + 1 gives <code>$10</code>.
+        One byte holds scores from 00 to 99.
       </p>
+      <p>
+        That makes drawing easy. <code>FONT</code> draws one digit, and each half of the byte is one digit already:
+        the high 4 bits are the left digit and the low 4 bits the right one. Take the score 47:
+      </p>
+      <table className="calc-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>high 4 bits</th>
+            <th>low 4 bits</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>$47</code> in binary
+            </td>
+            <td>
+              <code>0100</code>
+            </td>
+            <td>
+              <code>0111</code>
+            </td>
+          </tr>
+          <tr>
+            <td>digit</td>
+            <td>4</td>
+            <td>7</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        To draw a digit, it has to be on its own in the low 4 bits of A, with the other bits 0: the number of the
+        digit that <code>FONT</code> expects. The two digits need different tricks to get there.
+      </p>
+      <p>
+        <b>The high digit: shift it down.</b> <code>LSR</code> moves every bit one place to the right. Bit 0 falls
+        out into the carry and a 0 comes in at bit 7. After four shifts, the high 4 bits have moved into the low 4
+        places, the old low digit has fallen out, and the top is filled with zeros:
+      </p>
+      <table className="calc-table">
+        <thead>
+          <tr>
+            <th></th>
+            <th>A</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>
+              <code>lda score</code>
+            </td>
+            <td>
+              <code>0100 0111</code> = $47
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>lsr</code>
+            </td>
+            <td>
+              <code>0010 0011</code>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>lsr</code>
+            </td>
+            <td>
+              <code>0001 0001</code>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>lsr</code>
+            </td>
+            <td>
+              <code>0000 1000</code>
+            </td>
+          </tr>
+          <tr>
+            <td>
+              <code>lsr</code>
+            </td>
+            <td>
+              <code>0000 0100</code> = 4, the left digit
+            </td>
+          </tr>
+        </tbody>
+      </table>
+      <p>
+        <b>The low digit: mask the high one away.</b> It's already in the right place; only the high digit is in
+        the way. <code>AND #$0F</code> keeps the bits where <code>$0F</code> = <code>0000 1111</code> has a 1 and
+        clears the rest (see{' '}
+        <a href={lessonUrl('bits-and-masks')}>Bits and masks</a>):
+      </p>
+      <table className="calc-table">
+        <tbody>
+          <tr>
+            <td></td>
+            <td>
+              <code>0100 0111</code>
+            </td>
+            <td>$47</td>
+          </tr>
+          <tr>
+            <td>AND</td>
+            <td>
+              <code>0000 1111</code>
+            </td>
+            <td>$0F</td>
+          </tr>
+          <tr>
+            <td>=</td>
+            <td>
+              <code>0000 0111</code>
+            </td>
+            <td>7, the right digit</td>
+          </tr>
+        </tbody>
+      </table>
+      <p>Drawing the high digit then looks like this:</p>
       <Code>{`
+    lda #2
+    sta SPR_X       ; where the digit goes
+    lda #2
+    sta SPR_Y
     lda score
     lsr
     lsr
     lsr
-    lsr             ; the high digit
-    sta FONT
-    lda #5
+    lsr             ; the left digit, now 0-9
+    sta FONT        ; point the sprite at its picture
+    lda #5          ; the font is 5 rows high
     sta DRAW
 `}</Code>
       <p>
-        To change a score on the screen, use XOR again: draw the old score (that erases it), add to the score, and
-        draw the new one.
+        The low digit works the same way with <code>AND #$0F</code> in place of the shifts, and a different{' '}
+        <code>SPR_X</code>. The digits are 4 pixels wide (they sit in the left half of each 8-pixel sprite byte), so
+        put the second one 5 pixels further right: 4 for the digit and 1 for a gap. <code>DRAW</code> leaves{' '}
+        <code>SPR_X</code> and <code>SPR_Y</code> as they were, so <code>SPR_Y</code> only needs setting once, but
+        each digit needs its own write to <code>FONT</code>.
+      </p>
+      <p>
+        The font has the hex digits A to F as well, so the same code shows any byte in hex. That's handy for
+        showing an address or a value while you debug. A BCD score simply never asks for them.
+      </p>
+
+      <h2>Changing the score</h2>
+      <p>
+        Digits are drawn with XOR like every sprite, so drawing a new score over the old one would mix their pixels
+        into a mess. Erase first: drawing the <em>old</em> score a second time flips exactly its pixels back off.
+        Then add, and draw the new score. The order matters. Once you've added, the old digits are gone from memory
+        and you can no longer erase them.
+      </p>
+      <Code>{`
+    jsr draw_score  ; draw the old score again: erases it
+    sed             ; decimal mode: the score is BCD
+    lda score
+    clc
+    adc #1          ; one more point (INC ignores decimal mode)
+    sta score
+    cld
+    jsr draw_score  ; draw the new score
+`}</Code>
+      <p>
+        Here <code>draw_score</code> is a subroutine that draws both digits. Keep the score away from other sprites:
+        where they overlap, XOR cancels pixels out of both.
       </p>
 
       <h2>The keypad</h2>
@@ -433,7 +591,8 @@ run_obj:
           <code>COLLIDE</code> is 1 if the last <code>DRAW</code> turned a pixel off: the sprite hit something.
         </li>
         <li>
-          <code>FONT</code> points the sprite at a hex digit, 5 rows high.
+          <code>FONT</code> points the sprite at a hex digit, 5 rows high. Keep scores in BCD so they show in decimal;
+          four <code>LSR</code> give the left digit, <code>AND #$0F</code> the right one.
         </li>
         <li>
           <code>KEYS_LO</code>/<code>KEYS_HI</code> show the keys held; <code>KEY</code> the last key pressed.

@@ -15,6 +15,31 @@ const firstLit = (screen: Uint8Array, y: number) => {
   return -1
 }
 
+describe('pixel-score-update', () => {
+  const ex = find('pixel-score-update')
+  const solution = ex.solution!
+  const without = (line: string) => {
+    expect(solution).toContain(line + '\n')
+    return solution.replace(line + '\n', '')
+  }
+
+  it('fails without erasing the old score first', async () => {
+    const noErase = without('    jsr draw_score  ; draw the old score again: erases it')
+    expect((await checkExercise(ex, noErase)).passed).toBe(false)
+  })
+
+  it('fails when adding in binary: $39 + 1 shows 3A', async () => {
+    const binary = without('    sed             ; decimal mode on')
+    expect((await checkExercise(ex, binary)).passed).toBe(false)
+  })
+
+  it('fails when decimal mode stays on', async () => {
+    const result = await checkExercise(ex, without('    cld             ; and off again'))
+    expect(result.passed).toBe(false)
+    expect(result.items.find((i) => !i.ok)?.text).toMatch(/CLD/)
+  })
+})
+
 describe('frame-limited exercises', () => {
   const ex = find('pixel-paddle')
 
@@ -109,16 +134,24 @@ describe('the catch-the-blocks game', () => {
     return m
   }
 
-  it('scores when the paddle catches the blocks', () => {
+  /** The score, kept in BCD, as a number; fails if a half isn't a decimal digit. */
+  function score(m: { ram: Uint8Array }) {
+    const bcd = m.ram[ZP.score]
+    expect(bcd >> 4).toBeLessThan(10)
+    expect(bcd & 0x0f).toBeLessThan(10)
+    return (bcd >> 4) * 10 + (bcd & 0x0f)
+  }
+
+  it('scores when the paddle catches the blocks, counting in decimal', () => {
     // The blocks speed up until even this player misses, so only check the score.
     const m = play(60 * 60, true)
     expect(m.halted).toBeNull()
-    expect(m.ram[ZP.score]).toBeGreaterThan(10)
+    expect(score(m)).toBeGreaterThan(10)
   })
 
   it('keeps all lives while every block is caught', () => {
     const m = play(60 * 10, true)
-    expect(m.ram[ZP.score]).toBeGreaterThan(3)
+    expect(score(m)).toBeGreaterThan(3)
     expect(m.ram[ZP.lives]).toBe(3)
   })
 

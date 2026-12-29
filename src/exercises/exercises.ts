@@ -1,4 +1,5 @@
 import type { AsmResult } from '../cc65/program'
+import { FLAG } from '../emu/cpu'
 import type { Mode } from '../emu/opcodes'
 import type { Chip } from '../machine/chip'
 import type { Machine } from '../machine/machine'
@@ -224,6 +225,13 @@ const avoids = (mnemonic: string): Rule => ({
   check: ({ program }) =>
     program.instructions.some((i) => i.mnemonic === mnemonic) ? `Uses ${mnemonic}, which isn't allowed here.` : null,
 })
+
+/** The program ends with the D flag clear, as the rest of the program expects. */
+const decimalModeOff: Rule = {
+  description: 'Turns decimal mode off again (CLD).',
+  check: ({ machine }) =>
+    machine.cpu.flag(FLAG.D) ? 'Decimal mode is still on at the end. Turn it off with CLD after adding.' : null,
+}
 
 export const EXERCISES: Exercise[] = [
   {
@@ -3055,21 +3063,21 @@ ship:
     chip: 'pixel',
     lessonId: 'pixel-chip',
     lesson: 'Pixel Chip · The font',
-    title: 'Show a number',
-    learn: 'Split a byte into its two hex digits and draw them with the built-in font.',
-    description: `Games show a score. The Pixel Chip has a font for the hex digits 0–F: store a digit in \`FONT\`, and the sprite address points at its picture, 5 rows high. Then draw it like any sprite.
+    title: 'Show the score',
+    learn: 'Split a BCD score into its two decimal digits and draw them with the built-in font.',
+    description: `Games show a score. The Pixel Chip has a font for the digits: store a digit in \`FONT\`, and the sprite address points at its picture, 5 rows high. Then draw it like any sprite.
 
-Show the byte at \`score\` as two hex digits: the high digit at x = 2, the low digit at x = 7, both at y = 2.
+The score is in BCD: each half of the byte is one decimal digit, so \`$36\` means 36. Show it as two digits: the left digit at x = 2, the right digit at x = 7, both at y = 2.
 
-A byte holds two hex digits, 4 bits each. Four \`LSR\` move the high digit down into the low 4 bits. \`AND #$0F\` keeps only the low digit.`,
+Four \`LSR\` move the high 4 bits, the left digit, down into the low 4 bits. \`AND #$0F\` keeps only the low 4 bits, the right digit.`,
     starter: `    lda #2
     sta SPR_Y
-    ; the high digit of score at x = 2
-    ; the low digit of score at x = 7
+    ; the left digit of score at x = 2
+    ; the right digit of score at x = 7
     brk
 
 score:
-    .byte $3C
+    .byte $36       ; 36 in BCD
 `,
     solution: `    lda #2
     sta SPR_Y
@@ -3080,7 +3088,7 @@ score:
     lsr
     lsr
     lsr
-    lsr             ; the high digit
+    lsr             ; the left digit
     sta FONT
     lda #5
     sta DRAW
@@ -3088,16 +3096,104 @@ score:
     lda #7
     sta SPR_X
     lda score
-    and #$0F        ; the low digit
+    and #$0F        ; the right digit
     sta FONT
     lda #5
     sta DRAW
     brk
 
 score:
-    .byte $3C
+    .byte $36       ; 36 in BCD
 `,
     rules: [uses('LSR'), uses('AND')],
+  },
+  {
+    id: 'pixel-score-update',
+    chip: 'pixel',
+    lessonId: 'pixel-chip',
+    lesson: 'Pixel Chip · Changing the score',
+    title: 'Update the score',
+    learn: 'Change a number on the screen: erase it with XOR, add in decimal mode, and draw it again.',
+    description: `The score 39 is on the screen. The player scores a point: make it show 40.
+
+\`draw_score\` draws with XOR, like every sprite. Drawing the new score over the old one would mix the two, so:
+
+1. Call \`draw_score\` once more while \`score\` still holds 39. That erases it.
+2. Add 1 to \`score\` in decimal mode.
+3. Call \`draw_score\` again to draw the new score.`,
+    starter: `score = $10         ; in BCD: $39 means 39
+
+    lda #$39
+    sta score
+    jsr draw_score  ; the score is on the screen
+
+    ; erase the score, add 1 in decimal, and draw it again
+
+    brk
+
+; Draw score as two digits at (2, 2). It draws with XOR:
+; drawing the same score a second time erases it.
+draw_score:
+    lda #2
+    sta SPR_X
+    sta SPR_Y
+    lda score
+    lsr
+    lsr
+    lsr
+    lsr             ; the left digit
+    sta FONT
+    lda #5
+    sta DRAW
+    lda #7
+    sta SPR_X
+    lda score
+    and #$0F        ; the right digit
+    sta FONT
+    lda #5
+    sta DRAW
+    rts
+`,
+    solution: `score = $10         ; in BCD: $39 means 39
+
+    lda #$39
+    sta score
+    jsr draw_score  ; the score is on the screen
+
+    jsr draw_score  ; draw the old score again: erases it
+    sed             ; decimal mode on
+    lda score
+    clc
+    adc #1
+    sta score
+    cld             ; and off again
+    jsr draw_score  ; draw the new score
+    brk
+
+; Draw score as two digits at (2, 2). It draws with XOR:
+; drawing the same score a second time erases it.
+draw_score:
+    lda #2
+    sta SPR_X
+    sta SPR_Y
+    lda score
+    lsr
+    lsr
+    lsr
+    lsr             ; the left digit
+    sta FONT
+    lda #5
+    sta DRAW
+    lda #7
+    sta SPR_X
+    lda score
+    and #$0F        ; the right digit
+    sta FONT
+    lda #5
+    sta DRAW
+    rts
+`,
+    rules: [uses('ADC'), decimalModeOff],
   },
   {
     id: 'pixel-paddle',
@@ -3736,7 +3832,7 @@ obj_t:     .byte 1, 19, 7, 1, 27, 13, 1, 4
     lesson: 'Pixel Chip · A game',
     title: 'Sandbox: catch the blocks',
     learn: 'Free play: a small game with sprites, collisions, the keypad, the font, the timers and sound.',
-    description: `No goal here: play, read the code and change it! Click the screen and catch the falling blocks with ← and →. Each catch scores a point and beeps; every 4 points the blocks fall faster. Miss 3 and the game is over: press space to play again.
+    description: `No goal here: play, read the code and change it! Click the screen and catch the falling blocks with ← and →. Each catch scores a point and beeps; every 5 points the blocks fall faster. Miss 3 and the game is over: press space to play again.
 
 It uses everything on the Pixel Chip: the block is caught when drawing it turns a paddle pixel off (\`COLLIDE\`), \`DELAY\` paces the fall, \`SOUND\` beeps, \`RANDOM\` picks where the next block starts, and the score and lives are drawn with \`FONT\`.
 
@@ -3747,7 +3843,7 @@ LAST_ROW = 29       ; the block's lowest position (3 rows: 29-31)
 px     = $10        ; paddle x, 0-56
 bx     = $11        ; block x
 by     = $12        ; block y
-score  = $13
+score  = $13        ; in BCD: $25 means 25
 lives  = $14
 speed  = $15        ; frames per step of the falling block
 
@@ -3791,13 +3887,21 @@ loop:
 caught:
     jsr draw_block      ; erase the block; the paddle shows again
     jsr draw_score      ; erase the old score (XOR)
-    inc score
+    sed                 ; the score is BCD: add in decimal
+    lda score
+    clc
+    adc #1              ; INC would ignore decimal mode
+    sta score
+    cld
     jsr draw_score      ; draw the new one
     lda #4
     sta SOUND           ; a short beep
     lda score
-    and #3              ; every 4 points:
+    and #$0F            ; the right digit: every 5 points,
+    beq @faster         ; when it is 0
+    cmp #5              ; or 5
     bne @same
+@faster:
     lda speed
     cmp #2
     beq @same
@@ -3889,7 +3993,7 @@ draw_block:
     sta DRAW
     rts
 
-; The score as two hex digits, top left.
+; The score as two decimal digits, top left. It is BCD: one digit in each half.
 draw_score:
     lda #1
     sta SPR_X
