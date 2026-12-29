@@ -5,6 +5,8 @@ through a memory-mapped "Turtle Chip", so every `STA` has a visible effect.
 
 Try it online: <https://buzz3r.github.io/turtle6502>
 
+![The editor with the first exercise: the task, the code with the current line marked, the turtle's screen with the run controls, and the CPU and zero page views](screenshot.png)
+
 ```sh
 npm install
 npm run dev      # http://localhost:5173
