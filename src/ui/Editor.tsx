@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import type { AsmError } from '../cc65/program'
 import { STORAGE } from '../storage'
 import { highlightLine } from './highlight'
+import { indentEdit } from './indent'
 import { useResizeHandle, useStoredSize, type ResizeHandle } from './resize'
 
 const LINE_H = 20
@@ -68,7 +69,10 @@ export function Editor({
     if (e.key !== 'Tab') return
     e.preventDefault()
     const ta = e.currentTarget
-    ta.setRangeText('    ', ta.selectionStart, ta.selectionEnd, 'end')
+    const edit = indentEdit(ta.value, ta.selectionStart, ta.selectionEnd, e.shiftKey)
+    if (!edit) return
+    ta.setRangeText(edit.text, edit.from, edit.to)
+    ta.setSelectionRange(edit.selStart, edit.selEnd)
     onChange(ta.value)
   }
 
